@@ -5,11 +5,13 @@ cd "$(dirname "${BASH_SOURCE[0]}")" || exit 1
 out=$(mktemp -d)
 tests=("$@")
 [ $# -gt 0 ] || tests=("stress 1 looks" "stress 1 data" "stress 1 windows" "quick edit" "quick basics" "quick rough" polish motion look "menus apps" "menus tray" "menus keys" "switcher use" "switcher many" search
-    "chaos search" "chaos tray" "chaos rest" "chaos pins" "emoji use" "emoji tones" "emoji settings" "emoji memory" extras players mouse drag "edges top" "edges left" "edges right" "edges bottom")
+    "chaos search" "chaos tray" "chaos rest" "chaos pins" "clips history" "clips popup" "clips limits" "clips paste" "clips lend" "clips together" "clips apps" "clips still" "clips x11" "clips rights" "emoji use" "emoji tones" "emoji settings" "emoji memory" extras players mouse drag "edges top" "edges left" "edges right" "edges bottom")
 one() {
     read -r name part <<< "$1"
     monitors=1; [ "$name" = stress ] && monitors=2
     [ "$name" = polish ] && export SHOTS="${SHOTS:-$2}"       # It looks at one of its pictures
+    [ "$1" = "clips x11" ] && export SLOSH_X=1
+    [ "$1" = "clips rights" ] && export SLOSH_CHECKS=A=1
     ( flock 9; sleep 0.7 ) 9> "$2/gate"      # Desktops starting all at once would slow each other down
     from=$SECONDS log="$2/$1.txt"
     if ./nested.sh $monitors "python3 $PWD/$name.py $part > '$log' 2>&1"; then

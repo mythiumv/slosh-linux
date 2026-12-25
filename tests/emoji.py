@@ -57,7 +57,7 @@ if PART in ("", "settings"):
     open(S + "/keys.qml", "w").write('import QtQuick\nWindow { visible: true; width: 500; height: 300; title: "Keys"; onActiveChanged: console.log("active", active); Item { focus: true; anchors.fill: parent; Keys.onPressed: e => console.log("key", e.key) } }')
     app = subprocess.Popen(["qml6", S + "/keys.qml"], stdout=open(S + "/keys.txt", "w"), stderr=subprocess.STDOUT); time.sleep(2); put("emojiStay", True)
     def told(): return re.findall(r"(active \w+|key \d+)", open(S + "/keys.txt").read())
-    pop(); opened(); n = len(told()); typed("pizza"); mouse(f"k {ENTER} w 150"); l = look(); mouse("k 30 w 60"); had = told()[n:]; time.sleep(.8); l2 = look()
+    pop(); opened(); n = len(told()); typed("pizza"); mouse(f"k {ENTER} w 340"); l = look(); mouse("k 30 w 60"); had = told()[n:]; time.sleep(.8); l2 = look()
     ok("staying open lets go of the keyboard for the paste", l["taking"] and l["open"] and "key 65" in had, (had, l["taking"])); ok("and takes it back", l2["open"] and not l2["taking"] and l2["given"][-1] == "🍕", l2)
     clear(5); typed("grapes"); ok("to go on typing", look()["now"] == "🍇", look()["query"]); mouse(f"k {ENTER} w 20 k {ENTER} w 1400"); l = look(); ok("quick picks all arrive", "".join(l["given"]).endswith("🍇"), l["given"]); keys(ESC, wait=500); ok("Escape still closes", not look()["open"]); put("emojiStay", False)
     put("emojiRecent", 0); pop(); opened(); ok("no recent ones when set to 0", look()["group"] == "Smileys", look()["group"]); call("slosh", "close"); app.kill()

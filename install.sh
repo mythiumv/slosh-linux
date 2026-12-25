@@ -25,9 +25,9 @@ case ${1:-} in
     fi
     [ ! -f "$target/scripts/keys.py" ] || python3 -I "$target/scripts/keys.py" off >/dev/null || true
     [ ! -f "$target/scripts/switcher.py" ] || python3 -I "$target/scripts/switcher.py" off >/dev/null || true
-    rm -rf "$target" "$share/kwin/tabbox/slosh"
-    rm -f "$config/autostart/slosh.desktop" "$share/applications/slosh.desktop" "$share/icons/hicolor/scalable/apps/slosh.svg"
-    echo "Slosh is gone. Your settings are still in $config/slosh."
+    rm -rf "$target" "$share/kwin/tabbox/slosh" "$share/slosh/bin"
+    rm -f "$config/autostart/slosh.desktop" "$share/applications/slosh.desktop" "$share/applications/slosh-paste.desktop" "$share/icons/hicolor/scalable/apps/slosh.svg"
+    echo "Slosh is gone. Your settings are still in $config/slosh, and what you copied in $share/slosh/clipboard."
     exit ;;
 ''|--replace-panel) ;;
 *) sed -n '2,5s/^# \?//p' "$0"; exit 1 ;;
@@ -47,10 +47,27 @@ fi
 stop
 mkdir -p "$config/quickshell" "$config/autostart" "$share/applications" "$config/slosh"
 new=$(mktemp -d "$config/quickshell/.slosh-new.XXXXXX")
-for part in shell.qml core services ui bar panels settings tasks shaders scripts icons switcher tests; do cp -r "$here/$part" "$new/"; done
+for part in shell.qml core services ui bar panels settings tasks shaders scripts icons switcher paste tests; do cp -r "$here/$part" "$new/"; done
 rm -rf "$target"
 mv "$new" "$target"
 chmod 755 "$target"
+
+# Two small programs for the clipboard: one keeps the history, one can only press paste
+bin=$share/slosh/bin
+mkdir -p "$bin"
+for name in clip paste; do
+    if gcc -O2 -o "$bin/.new" "$here/paste/$name.c" -lwayland-client 2>/dev/null; then mv -f "$bin/.new" "$bin/slosh-$name"
+    else rm -f "$bin/.new"; echo "The clipboard history and pasting need gcc:  sudo pacman -S gcc wayland, then run this again."; break; fi
+done
+# Only KWin before 6.8 asks for this before it lets a program press keys
+cat > "$share/applications/slosh-paste.desktop" <<D
+[Desktop Entry]
+Type=Application
+Name=Slosh paste
+Exec=$bin/slosh-paste
+NoDisplay=true
+X-KDE-Wayland-Interfaces=org_kde_kwin_fake_input
+D
 
 # KWin looks for window switchers here
 mkdir -p "$share/kwin/tabbox"

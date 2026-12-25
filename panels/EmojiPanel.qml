@@ -44,7 +44,7 @@ Sheet {
     function act(what, value) { return null; }
 
     onOpened: {
-        stay.stop(); waiting = []; taking = false;
+        stay.stop(); stay.past = false; waiting = []; taking = false;
         group = Emoji.recent.length && Config.v.emojiRecent ? 0 : 1;
         loader.active = true;
         face?.start();
@@ -60,8 +60,8 @@ Sheet {
         Emoji.used(text);
         if (stays) {
             waiting = waiting.concat([text]);
-            taking = true;
-            if (!stay.running) { stay.interval = 60; stay.start(); }
+            // Lets go once you pause, or a quick second Enter would end up in the app
+            if (!taking) { stay.interval = 280; stay.restart(); }
             return;
         }
         if (!Config.v.emojiStay) Ui.sheet = "";
@@ -70,11 +70,16 @@ Sheet {
     function hand(text) { if (Quickshell.env("SLOSH_TEST") === "1") given = given.concat([text]); Paste.text(text); }
     Timer {
         id: stay
+        property bool past: false
         onTriggered: {
+            if (root.open && Paste.job) { interval = 40; start(); return; }       // Until the paste has gone through
+            if (root.open && past) { past = false; interval = 150; start(); return; }     // and the app has read it
             if (!root.open || !root.waiting.length) { root.taking = false; return; }
+            root.taking = true;
             root.hand(root.waiting.join(""));       // Several quick picks go in at once
             root.waiting = [];
-            interval = 450 + Config.v.pasteDelay;   // Until the paste has gone through
+            past = true;
+            interval = 40;
             start();
         }
     }

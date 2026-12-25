@@ -47,7 +47,7 @@ fi
 stop
 mkdir -p "$config/quickshell" "$config/autostart" "$share/applications" "$config/slosh"
 new=$(mktemp -d "$config/quickshell/.slosh-new.XXXXXX")
-for part in shell.qml core services ui bar panels settings shaders scripts icons switcher tests; do cp -r "$here/$part" "$new/"; done
+for part in shell.qml core services ui bar panels settings tasks shaders scripts icons switcher tests; do cp -r "$here/$part" "$new/"; done
 rm -rf "$target"
 mv "$new" "$target"
 chmod 755 "$target"

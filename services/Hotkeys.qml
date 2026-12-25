@@ -10,7 +10,7 @@ Singleton {
     signal app(int number)
     property var busy: []           // Shortcuts another app has
     readonly property bool on: Config.v.superKeys
-    readonly property string wanted: on ? ["on", Config.v.superAlone !== "nothing", Config.v.superApps, Config.v.superDesktops, Config.v.superSearch].map(v => v === true ? 1 : v || 0).join(" ") : "off"
+    readonly property string wanted: on ? "on " + [Config.v.superAlone !== "nothing" && "super", Config.v.superApps && "apps", Config.v.superDesktops && "desktops", Config.v.superSearch && "search", Config.v.superClips && "clipboard", Config.v.superEmoji && "emoji", Config.v.keyTasks && "tasks", "-"].filter(v => v).join(",") : "off"
     property string done: ""
     onWantedChanged: wait.restart()
     Component.onCompleted: wait.restart()
@@ -36,6 +36,8 @@ Singleton {
         const n = parseInt(name.slice(-1));
         if (name === "super") { if (["search", "launcher"].includes(Config.v.superAlone)) Ui.toggle(Config.v.superAlone, null, 0); else if (Config.v.superAlone === "quick settings") Ui.toggle("quick", null, 0); }
         else if (name === "search") Ui.toggle("search", null, 0);
+        else if (name === "clipboard" || name === "emoji") Ui.toggle(name, null, 0);
+        else if (name === "tasks") Actions.taskManager();
         else if (name.startsWith("app")) { Ui.sheet = ""; app(n); }
         else if (name.startsWith("desktop")) { Ui.sheet = ""; Desktops.go(n - 1); }
     }

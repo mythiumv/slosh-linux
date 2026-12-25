@@ -172,7 +172,7 @@ PanelWindow {
     property bool homeIsStart: true
     property var flight: null
 
-    readonly property var sheetPlaces: ({ telemetry: "stats", launcher: "start", search: "search", tray: "tray", quick: "quick" })
+    readonly property var sheetPlaces: ({ telemetry: "stats", launcher: "start", search: "search", tray: "tray", quick: "quick", clipboard: "quick", emoji: "quick" })
     // A panel opened by a command comes out of its place on the bar too
     function anchorSheet() {
         if (!Ui.sheet || Ui.sheet === "search" || Ui.from || Ui.screen !== screen) return;

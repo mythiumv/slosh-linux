@@ -9,6 +9,7 @@ Singleton {
     property string page: "look"
     property var screen: null
     property real along: 0          // Middle of the place it opened from
+    property bool tasks: false      // The task manager's window
     property var menu: []
     property var trayMenu: null     // A tray icon's menu, shown instead of `menu`
     property var asking: null       // The bar item being clicked right now

@@ -1,5 +1,5 @@
 """Registers Slosh's global shortcuts with KDE, which then calls it when one is pressed.
-keys.py on <super> <apps> <desktops> <search>   (each 0 or 1)
+keys.py on <group,group...>   (any of the last column of ACTIONS)
 keys.py off   gives the keys back to Plasma
 
 Keys are only taken from Plasma's panel and only the first time. After that,
@@ -22,9 +22,13 @@ def holders(key):
     found = call("globalShortcutsByKey", "(ai)(i)", 4, key, 0, 0, 0, 0)
     return found[0] if found else []
 
-ACTIONS = [("super", "Super", [0x01000022], 0), ("search", "Search", [META | ord("S")], 3)]
-ACTIONS += [(f"app{n}", f"Pinned app {n}", [META | ord(str(n))], 1) for n in range(1, 10)]
-ACTIONS += [(f"desktop{n}", f"Go to desktop {n}", [META | SHIFT | ord(str(n)), META | ord(SHIFTED[n - 1])], 2) for n in range(1, 10)]
+CTRL, ESC = 0x04000000, 0x01000000
+# These only open what Slosh now has a better version of
+GIVES = {"plasmashell", "org.kde.plasma.emojier.desktop"}
+ACTIONS = [("super", "Super", [0x01000022], "super"), ("search", "Search", [META | ord("S")], "search"), ("clipboard", "Clipboard history", [META | ord("V")], "clipboard"),
+    ("emoji", "Emoji", [META | ord(".")], "emoji"), ("tasks", "Task manager", [CTRL | SHIFT | ESC], "tasks")]
+ACTIONS += [(f"app{n}", f"Pinned app {n}", [META | ord(str(n))], "apps") for n in range(1, 10)]
+ACTIONS += [(f"desktop{n}", f"Go to desktop {n}", [META | SHIFT | ord(str(n)), META | ord(SHIFTED[n - 1])], "desktops") for n in range(1, 10)]
 
 def on(wanted):
     saved = json.load(open(before)) if os.path.exists(before) else None
@@ -35,7 +39,7 @@ def on(wanted):
     busy = []
     for name, title, combos, kind in ACTIONS:
         me = ids("slosh", name, "Slosh", title)
-        if not wanted[kind]:
+        if kind not in wanted:
             call("setInactive", "as", *me)
             continue
         if name not in saved["done"]:
@@ -43,10 +47,10 @@ def on(wanted):
                 for h in holders(key):
                     action, component = h[0], h[2]
                     if component == "slosh": continue
-                    if component != "plasmashell": busy.append((name, component, key)); continue
+                    if component not in GIVES: busy.append((name, component, key)); continue
                     other = ids(component, action, h[3], h[1])
                     have = [k[0][0] for k in (call("shortcutKeys", "as", *other) or [[]])[0]]
-                    saved["taken"].setdefault(action, {"id": other[1:], "keys": have})
+                    saved["taken"].setdefault(action if component == "plasmashell" else component + " " + action, {"id": other[1:], "keys": have})
                     call("setForeignShortcutKeys", "asa(ai)", *other, *keys([k for k in have if k not in combos]))
             combos = [k for k in combos if (name, k) not in [(b[0], b[2]) for b in busy]]
             saved["done"].append(name)
@@ -66,4 +70,4 @@ def off():
     return []
 
 if __name__ == "__main__":
-    print(json.dumps(on([a == "1" for a in sys.argv[2:6]]) if sys.argv[1] == "on" else off()))
+    print(json.dumps(on(sys.argv[2].split(",")) if sys.argv[1] == "on" else off()))

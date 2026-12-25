@@ -37,10 +37,10 @@ FloatingWindow {
     }
     readonly property alias marker: marker
     readonly property string query: find.input.text.trim().toLowerCase()
-    readonly property var special: ({ layout: "LayoutPage", actions: "ActionsPage", custom: "CustomPage", profiles: "ProfilesPage" })
+    readonly property var special: ({ layout: "LayoutPage", actions: "ActionsPage", custom: "CustomPage", lab: "LabPage", profiles: "ProfilesPage" })
     readonly property var rows: query
         ? Schema.S.filter(s => [s.label, s.hint, s.group, s.key].join(" ").toLowerCase().includes(query))
-        : Schema.S.filter(s => s.section === Ui.page)
+        : Schema.S.filter(s => s.section === Ui.page && !s.drawn)
 
     Item {
         id: side

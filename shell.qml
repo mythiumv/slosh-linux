@@ -8,6 +8,7 @@ import qs.bar
 import qs.panels
 import qs.services
 import qs.settings
+import qs.tasks
 import qs.tests
 
 ShellRoot {
@@ -34,11 +35,17 @@ ShellRoot {
     SearchPanel {}
     TrayPanel {}
     QuickPanel { id: quickPanel }
+    ClipboardPanel { id: clipboardPanel }
+    EmojiPanel { id: emojiPanel }
     // Starts these with the bar
     readonly property bool vibrance: Vibrance.ok
     readonly property string switcher: Switcher.state
     readonly property var keys: Hotkeys.busy
     LazyLoader { id: settingsLoader; active: Ui.settings; SettingsWindow {} }
+    LazyLoader { id: tasksLoader; active: Ui.tasks; TaskWindow {} }
+    readonly property bool lab: Lab.there
+    readonly property bool clips: Clips.there
+    readonly property string look: Look.written
 
     // qs -c slosh ipc call slosh launcher
     IpcHandler {
@@ -51,10 +58,13 @@ ShellRoot {
         function slide(item: string, percent: int): string { const i = Quick.items[item]; if (!i?.there || !i.slider) return "Not here: " + item; i.slide(Math.max(0, Math.min(percent, 100)) / 100); return item; }
         // An app by its desktop file: open firefox
         function open(id: string): string { const app = DesktopEntries.byId(id); if (!app) return "No such app: " + id; Launch.open(app); return app.name; }
+        function clipboard(): void { Ui.toggle("clipboard", null, 0); }
+        function emoji(): void { Ui.toggle("emoji", null, 0); }
+        function tasks(): void { Actions.taskManager(); }
         function telemetry(): void { Ui.toggle("telemetry", null, 0); }
         function settings(): void { Ui.openSettings(); }
         function page(name: string): void { Ui.openSettings(name); }
-        function close(): void { Ui.sheet = ""; Ui.settings = false; }
+        function close(): void { Ui.sheet = ""; Ui.settings = false; Ui.tasks = false; }
         function profile(name: string): void { if (Config.profiles.includes(name)) Config.loadProfile(name); }
         // Values are JSON: set bounce 60, set accent '"#ff0000"'
         function set(key: string, value: string): string {
@@ -68,6 +78,6 @@ ShellRoot {
     // Only for tests/stress.py
     LazyLoader {
         active: Quickshell.env("SLOSH_TEST") === "1"
-        component: Component { Probe { bars: everyBar; settings: settingsLoader; quick: quickPanel; menu: menuPanel } }
+        component: Component { Probe { bars: everyBar; settings: settingsLoader; quick: quickPanel; menu: menuPanel; parts: ({ clipboard: clipboardPanel, emoji: emojiPanel, tasks: tasksLoader }) } }
     }
 }

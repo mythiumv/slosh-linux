@@ -71,8 +71,10 @@ Singleton {
             delete values.custom;
             delete values.actions;
             delete values.monitorApp;
+            // Nor send sound to others
+            for (const k of ["shareOn", "shareApps", "micFx"]) delete values[k];
             replace(Object.assign(Schema.defaults(), values,
-                { custom: v.custom, actions: v.actions, monitorApp: v.monitorApp }));
+                { custom: v.custom, actions: v.actions, monitorApp: v.monitorApp, shareOn: v.shareOn, shareApps: v.shareApps, micFx: v.micFx }));
             problem = "";
             return true;
         } catch (e) {

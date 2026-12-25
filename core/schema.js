@@ -5,11 +5,13 @@
 
 const sections = [
     ["look", "Look"], ["motion", "Blob & motion"], ["layout", "Layout"], ["bar", "Bar"],
-    ["apps", "Apps"], ["media", "Now playing"], ["stats", "Telemetry"], ["clock", "Clock & weather"],
-    ["system", "Tray & alerts"], ["quick", "Quick settings"], ["switcher", "Alt+Tab"], ["keys", "Shortcuts"], ["actions", "Actions"], ["custom", "Custom modules"], ["profiles", "Profiles"]
+    ["apps", "Apps"], ["media", "Now playing"], ["lab", "Audio Lab"], ["stats", "Telemetry"], ["tasks", "Task manager"], ["clock", "Clock & weather"],
+    ["system", "Tray & alerts"], ["quick", "Quick settings"], ["switcher", "Alt+Tab"], ["keys", "Shortcuts"], ["clips", "Clipboard & emoji"], ["actions", "Actions"], ["custom", "Custom modules"], ["profiles", "Profiles"]
 ];
 
 const S = [];
+// Shown by a page's own controls instead of as a row, but still found by search
+function drawn(row) { return Object.assign(row, { drawn: true }); }
 function add(section, group, rows) {
     for (const r of rows) S.push(Object.assign({ section: section, group: group }, r));
 }
@@ -162,6 +164,45 @@ add("media", "Visualizer", [
     bool("vizMirror", "Mirror", true)
 ]);
 
+add("lab", "Equalizer", [
+    bool("eqOn", "Equalizer", false, "For everything you hear. Off puts the sound back as it was"),
+    drawn(text("eqGains", "Equalizer bands", "0,0,0,0,0,0,0,0,0,0", "dB for each band, separated by commas")),
+    text("eqFreqs", "Bands", "31,62,125,250,500,1000,2000,4000,8000,16000", "Up to 20 frequencies in Hz, from low to high"),
+    real("eqWidth", "Band width", 1.41, 0.3, 6, "Lower is wider"),
+    int("eqRange", "Slider range", 12, 3, 24, "dB"),
+    bool("eqSafe", "Keep it from distorting", true, "Turns everything down by as much as the strongest band adds"),
+    real("eqLevel", "Loudness", 0, -24, 12, "dB, on top of the bands"),
+    drawn(text("eqSaved", "Your equalizer presets", "", "Name=0,0,... separated by semicolons"))
+]);
+add("lab", "Microphone effect", [
+    choice("micFx", "Effect", "none", ["none", "potato", "microwave", "walkie-talkie", "robot", "underwater", "phone", "your own"], "Every app that listens to your microphone hears it"),
+    int("fxAmount", "Strength", 100, 0, 100, "%", "How much of it replaces your plain voice"),
+    int("fxGain", "Voice loudness", 100, 0, 400, "%")
+]);
+add("lab", "Your own effect", [
+    int("fxLow", "Cut below", 80, 0, 2000, "Hz", "0 cuts nothing"),
+    int("fxHigh", "Cut above", 20000, 500, 20000, "Hz"),
+    real("fxDrive", "Drive", 1, 1, 40, "Pushes the voice into the limit below"),
+    real("fxClip", "Limit", 1, 0.05, 1, "Lower is harsher"),
+    int("fxRing", "Robot", 0, 0, 400, "Hz", "0 is off"),
+    real("fxWobble", "Wobble", 0, 0, 20, "Times a second. 0 is off"),
+    real("fxDepth", "Wobble depth", 0.35, 0, 1),
+    int("fxHumHz", "Hum pitch", 50, 20, 400, "Hz"),
+    real("fxHum", "Hum", 0, 0, 0.2)
+]);
+add("lab", "Share sound into the microphone", [
+    bool("shareOn", "Share app sound", false, "Others hear the apps you pick along with your voice"),
+    drawn(text("shareApps", "Shared apps", "", "Program names, separated by commas")),
+    int("shareLevel", "Loudness of the apps", 100, 0, 200, "%"),
+    int("shareVoice", "Loudness of your voice", 100, 0, 200, "%")
+]);
+add("lab", "Levels", [
+    int("micMax", "Highest microphone volume", 100, 100, 500, "%", "Above 100 boosts a quiet microphone"),
+    bool("micLock", "Lock the microphone volume", false, "Puts it back when an app changes it"),
+    drawn(int("micLockAt", "Locked microphone volume", 100, 0, 500, "%")),
+    bool("quickMixer", "App volumes in quick settings", true, "Under Volume, behind its arrow")
+]);
+
 add("stats", "Pill", [
     text("statPins", "Pinned stats", "cpu,gpu,ram", "cpu, gpu, ram, vram, net, disk"),
     choice("statBars", "Bars", "below", ["right", "below", "left", "above", "none"]),
@@ -176,7 +217,18 @@ add("stats", "Panel", [
     int("graphLine", "Graph line", 2, 1, 5, "px"),
     int("statWarn", "Warn above", 90, 50, 101, "%", "101 turns it off"),
     color("warnColor", "Warning color", "#ff5c5c"),
-    text("monitorApp", "Task manager", "plasma-systemmonitor")
+    text("monitorApp", "Task manager", "", "A command to open instead of Slosh's own")
+]);
+add("tasks", "Window", [
+    choice("tasksPage", "Opens on", "processes", ["processes", "performance", "last used"]),
+    int("tasksEvery", "Refresh", 1000, 500, 10000, "ms", "It reads nothing while the window is closed"),
+    bool("tasksGroups", "Group by kind", true, "Apps, background processes and system processes"),
+    bool("tasksTree", "Put an app's processes under it", true),
+    text("tasksColumns", "Columns", "cpu,memory,disk,gpu", "cpu, memory, disk, gpu, threads, pid, user"),
+    choice("tasksSort", "Sort by", "cpu", ["name", "cpu", "memory", "disk", "gpu"]),
+    bool("tasksHeat", "Shade busy cells", true),
+    bool("tasksConfirm", "Ask before ending system processes", true),
+    choice("tasksCpu", "CPU percent", "whole PC", ["whole PC", "one core"], "Whole PC ends at 100, as on Windows")
 ]);
 
 add("clock", "Clock", [
@@ -210,7 +262,7 @@ add("system", "Notifications", [
 ]);
 add("system", "Sound", [
     int("volumeStep", "Volume step", 5, 1, 20, "%"),
-    int("volumeMax", "Highest volume", 100, 50, 150, "%"),
+    int("volumeMax", "Highest volume", 100, 50, 400, "%", "Above 100 boosts, and can distort"),
     bool("volumeText", "Show percentage", true, "On the Volume module, which you can add under Layout")
 ]);
 
@@ -244,10 +296,35 @@ add("keys", "Super key", [
 add("keys", "Virtual desktops", [
     int("desktopCount", "How many", 0, 0, 9, "", "0 leaves them as they are in Plasma")
 ]);
+add("keys", "More", [
+    bool("superClips", "Super+V for the clipboard", true),
+    bool("superEmoji", "Super+. for emoji", true),
+    bool("keyTasks", "Ctrl+Shift+Esc for the task manager", true)
+]);
 
+add("clips", "Pasting", [
+    bool("autoPaste", "Paste by itself", true, "Puts what you pick right into the app you were in. Off only copies"),
+    int("pasteDelay", "Wait before pasting", 60, 0, 1000, "ms", "Raise it if an app misses the paste"),
+    text("pasteTerminals", "Terminals", "kitty,konsole,alacritty,foot,wezterm,ghostty,yakuake", "Apps that paste with Ctrl+Shift+V")
+]);
+add("clips", "Clipboard history", [
+    bool("clipsOn", "Keep a history", true, "Passwords marked as secret by their app are left out"),
+    int("clipsMax", "Entries", 50, 5, 500, "", "Pinned ones do not count"),
+    bool("clipsImages", "Keep pictures", true),
+    int("clipsWidth", "Width", 380, 280, 800, "px"),
+    int("clipsRows", "Rows", 8, 3, 16)
+]);
+add("clips", "Emoji", [
+    choice("emojiTone", "Skin tone", "none", ["none", "light", "medium-light", "medium", "medium-dark", "dark"]),
+    int("emojiSize", "Size", 28, 18, 56, "px"),
+    int("emojiColumns", "Columns", 9, 5, 16),
+    int("emojiRows", "Rows", 6, 3, 12),
+    int("emojiRecent", "Recent ones", 27, 0, 100),
+    bool("emojiStay", "Stay open after picking", false)
+]);
 const actionNames = ["nothing", "launcher", "settings", "telemetry", "quick settings", "play or pause", "next song", "previous song",
     "open player", "volume up", "volume down", "mute", "next desktop", "previous desktop", "overview",
-    "show desktop", "krunner", "search", "lock screen", "task manager", "sound settings", "command"];
+    "show desktop", "krunner", "search", "clipboard", "emoji", "lock screen", "task manager", "sound settings", "command"];
 
 // Default action of each place and gesture
 const actionPlaces = {

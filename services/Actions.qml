@@ -10,6 +10,7 @@ Singleton {
         Quickshell.execDetached(["busctl", "--user", "call", "org.kde.kglobalaccel", "/component/kwin",
             "org.kde.kglobalaccel.Component", "invokeShortcut", "s", shortcut]);
     }
+    function taskManager() { if (Config.v.monitorApp) run(Config.v.monitorApp); else { Ui.sheet = ""; Ui.tasks = !Ui.tasks; } }
     // { do: one of Schema.actionNames, command: text }
     function chosen(place, gesture) {
         const own = Config.v.actions[place + "." + gesture];
@@ -40,7 +41,9 @@ Singleton {
         case "krunner": Launch.run(["krunner"], "org.kde.krunner"); break;
         case "search": Ui.toggle("search", bar, along); break;
         case "lock screen": Quickshell.execDetached(["loginctl", "lock-session"]); break;
-        case "task manager": run(Config.v.monitorApp); break;
+        case "clipboard": Ui.toggle("clipboard", bar, along); break;
+        case "emoji": Ui.toggle("emoji", bar, along); break;
+        case "task manager": taskManager(); break;
         case "sound settings": Launch.run(["systemsettings", "kcm_pulseaudio"]); break;
         case "command": if (a.command) run(a.command); break;
         }

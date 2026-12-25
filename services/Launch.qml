@@ -5,7 +5,8 @@ import Quickshell
 // Starts apps in a systemd scope of their own. Inside Slosh's they would end
 // whenever Slosh restarts or crashes.
 Singleton {
-    readonly property string script: 'unit=$1; shift
+    // MALLOC_CONF has Slosh give memory back (see install.sh), and is not for others
+    readonly property string script: 'unit=$1; shift; unset MALLOC_CONF
 if [ -S "$XDG_RUNTIME_DIR/systemd/private" ] && command -v systemd-run >/dev/null; then
     exec systemd-run --user --scope --quiet --collect --slice=app.slice --unit="$unit" -- "$@"
 fi

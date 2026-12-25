@@ -1,8 +1,11 @@
-"""Prints one JSON line of system readings per interval. Missing readings are null."""
+"""Prints one JSON line of system readings per interval. Missing readings are null.
+Going through every process is most of the work, so that is only done while
+"all" was the last thing read from stdin, not "some"."""
 import ctypes
 import glob
 import json
 import os
+import select
 import sys
 import time
 
@@ -164,10 +167,10 @@ def main():
     gpu = find_gpu()
     cores = os.cpu_count() or 1
     then, cpu, net, disk, procs = time.monotonic(), cpu_times(), network(), disks(), processes()
-    received = 0
+    received, full, count, tops = 0, True, len(procs), ([], [])
     time.sleep(0.25)
     while True:
-        now, cpu2, net2, disk2, procs2 = time.monotonic(), cpu_times(), network(), disks(), processes()
+        now, cpu2, net2, disk2, procs2 = time.monotonic(), cpu_times(), network(), disks(), processes() if full else None
         gone = max(now - then, 0.001)
         total = max(cpu2[0] - cpu[0], 1)
         mem = {}
@@ -179,13 +182,18 @@ def main():
         space = os.statvfs("/")
         down, up = (max(b - a, 0) / gone for a, b in zip(net, net2))
         received += down * gone
+        if procs and procs2:
+            count = len(procs2)
+            tops = (top((n, 100 * (t - procs[p][1]) / TICKS / gone / cores)
+                        for p, (n, t, _) in procs2.items() if p in procs and procs[p][0] == n),
+                    top((n, m / 2**30) for n, _, m in procs2.values()))
         print(json.dumps({
             "cpu": {
                 "load": 100 * (1 - (cpu2[1] - cpu[1]) / total),
                 "clock": sum(clocks) / len(clocks) if clocks else None,
                 "fastest": max(clocks, default=None),
                 "temp": number(CPU_TEMP, 1000) if CPU_TEMP else None,
-                "processes": len(procs2),
+                "processes": count,
                 "uptime": float((read("/proc/uptime") or "0").split()[0]),
             },
             "gpu": gpu.sample() if gpu else None,
@@ -201,12 +209,19 @@ def main():
                 "active": min(max(disk2[2] - disk[2], 0) / gone / 10, 100),
                 "temp": number(DISK_TEMP, 1000) if DISK_TEMP else None,
             },
-            "topCpu": top((n, 100 * (t - procs[p][1]) / TICKS / gone / cores)
-                          for p, (n, t, _) in procs2.items() if p in procs and procs[p][0] == n),
-            "topRam": top((n, m / 2**30) for n, _, m in procs2.values()),
+            "topCpu": tops[0], "topRam": tops[1],
         }), flush=True)
         then, cpu, net, disk, procs = now, cpu2, net2, disk2, procs2
-        time.sleep(INTERVAL)
+        if select.select([0], [], [], INTERVAL)[0]:
+            said = os.read(0, 100).split()
+            if not said:
+                return
+            full = said[-1] == b"all"
+            if full:        # Soon, for whoever just opened the list
+                then, cpu, net, disk, procs = time.monotonic(), cpu_times(), network(), disks(), processes()
+                time.sleep(0.25)
+            else:
+                time.sleep(INTERVAL)
 
 
 try:

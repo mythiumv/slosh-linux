@@ -50,8 +50,16 @@ Target {
                     radius: 2
                     color: Qt.alpha(Config.v.textColor, 0.25)
                     Rectangle {
-                        property real shown: cell.level
-                        Behavior on shown { enabled: Config.v.animations; SpringAnimation { spring: 4; damping: 0.4; epsilon: 0.002 } }
+                        id: amount
+                        // Readings always wobble a little. Following every pixel of that with
+                        // a spring would keep the whole bar drawing all day.
+                        readonly property real long: Math.max(root.beside ? cell.height : cell.textWidth, 1)
+                        readonly property real goal: Math.round(cell.level * long) / long
+                        property real shown: 0
+                        property bool springs: false
+                        onGoalChanged: { springs = Config.v.animations && root.side !== "none" && Math.abs(goal - shown) * long > 2.5; shown = goal; }
+                        Component.onCompleted: shown = goal
+                        Behavior on shown { enabled: amount.springs; SpringAnimation { spring: 5; damping: 0.5; epsilon: 0.5 / amount.long } }
                         readonly property real part: Math.min(Math.max(shown, 0), 1)
                         anchors.bottom: parent.bottom
                         width: root.beside ? parent.width : parent.width * part

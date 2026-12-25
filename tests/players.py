@@ -32,6 +32,10 @@ for n in (9, 10, 15, 20):
     ok(f"{n} quick presses", now["name"] == was["name"] and now["playing"] == (was["playing"] != bool(n % 2)), (was, now))
 for i in range(6): press("next song", wait=40); press(wait=40); press(wait=40)
 time.sleep(1.8); ok("skipping and pausing at once", media()["name"] == "Beta" and media()["playing"] and media()["title"] == "Song B 7", (media(), calls()[-20:])); end(p)
+p = band("alpha:Song A:Paused", "beta:Song B:Playing"); press(); time.sleep(.5)
+def title(t, wait): p.stdin.write(f'beta title "{t}"\n'); time.sleep(wait)
+title("", .3); between = media(); title("Song C", .5); now = media(); ok("a moment without a title keeps the player", not between["playing"] and between["name"] == now["name"] == "Beta" and now["title"] == "Song C", (between, now))
+title("", 1.8); ok("one that stays without gives way", media()["name"] == "Alpha", media()); end(p)
 bad = [l.strip() for l in open(S + "/mouse.txt") if ("WARN" in l or "ERROR" in l) and not any(x in l for x in ("built against", "portal", "pipewire", "org.bluez", "Could not load icon"))]
 ok("no warnings", not bad, bad[:8])
 q.terminate(); w.kill(); rat.kill()

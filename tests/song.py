@@ -1,8 +1,8 @@
 """Fake music players for the tests.
 song.py [name:title:status[:lag ms] ...]   status is Playing, Paused or Stopped
-Reads "name Property json" from stdin to change one, and prints every call it gets.
+Reads "name Property json" or "name title json" from stdin to change one, and prints every call it gets.
 A player with lag answers a call later, as browsers do."""
-import json, sys
+import json, os, sys
 from gi.repository import Gio, GLib
 XML = """<node><interface name='org.mpris.MediaPlayer2'><property name='Identity' type='s' access='read'/><property name='CanRaise' type='b' access='read'/><property name='CanQuit' type='b' access='read'/><property name='HasTrackList' type='b' access='read'/><property name='DesktopEntry' type='s' access='read'/><property name='SupportedUriSchemes' type='as' access='read'/><property name='SupportedMimeTypes' type='as' access='read'/></interface>
 <interface name='org.mpris.MediaPlayer2.Player'><method name='Next'/><method name='Previous'/><method name='Pause'/><method name='PlayPause'/><method name='Stop'/><method name='Play'/><property name='PlaybackStatus' type='s' access='read'/><property name='Metadata' type='a{sv}' access='read'/><property name='Position' type='x' access='read'/><property name='Rate' type='d' access='read'/><property name='MinimumRate' type='d' access='read'/><property name='MaximumRate' type='d' access='read'/><property name='Volume' type='d' access='read'/><property name='CanGoNext' type='b' access='read'/><property name='CanGoPrevious' type='b' access='read'/><property name='CanPlay' type='b' access='read'/><property name='CanPause' type='b' access='read'/><property name='CanSeek' type='b' access='read'/><property name='CanControl' type='b' access='read'/></interface></node>"""
@@ -23,7 +23,7 @@ class Player:
         Gio.bus_own_name_on_connection(self.bus, "org.mpris.MediaPlayer2." + self.name, 0, None, None)
     def song(self):
         return V("a{sv}", {"mpris:trackid": V("o", f"/{self.name}/{self.track}"), "mpris:length": V("x", 180_000_000),
-            "xesam:title": V("s", self.title if self.track == 1 else f"{self.title} {self.track}"), "xesam:artist": V("as", ["Nobody"])})
+            "xesam:title": V("s", self.title if self.track == 1 else f"{self.title} {self.track}"), "xesam:artist": V("as", ["Nobody"]), **({"mpris:artUrl": V("s", os.environ["SONG_ART"])} if "SONG_ART" in os.environ else {})})
     def put(self, **new):
         self.p.update(new)
         self.bus.emit_signal(None, "/org/mpris/MediaPlayer2", "org.freedesktop.DBus.Properties", "PropertiesChanged", V("(sa{sv}as)", ("org.mpris.MediaPlayer2.Player", new, [])))
@@ -43,6 +43,7 @@ def said(source, cond):
     line = sys.stdin.readline()
     if not line: loop.quit(); return False
     name, key, value = line.split(None, 2); value = json.loads(value)
+    if key == "title": players[name].title = value; players[name].put(Metadata=players[name].song()); return True
     players[name].put(**{key: V("b" if isinstance(value, bool) else "s", value)})
     return True
 GLib.io_add_watch(GLib.IOChannel.unix_new(0), GLib.PRIORITY_DEFAULT, GLib.IOCondition.IN, said)

@@ -64,7 +64,7 @@ cat > "$config/autostart/slosh.desktop" <<D
 [Desktop Entry]
 Type=Application
 Name=Slosh
-Exec=qs -c slosh
+Exec=env MALLOC_CONF=background_thread:true,dirty_decay_ms:2000,muzzy_decay_ms:0,narenas:4 qs -c slosh
 Icon=slosh
 OnlyShowIn=KDE;
 D

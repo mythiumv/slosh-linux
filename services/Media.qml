@@ -14,10 +14,16 @@ Singleton {
         const all = Mpris.players.values;
         const score = p => (preferred(p) ? 4 : 0) + (p.isPlaying ? 2 : 0) + (p.trackTitle ? 1 : 0);
         let best = all.length ? all.reduce((a, b) => score(b) > score(a) ? b : a) : null;
-        if (player && all.includes(player) && (player.trackTitle || player.isPlaying) && preferred(player) === preferred(best))
+        // Between two songs the title can be gone for a moment, which is no reason to leave
+        const here = player && all.includes(player), blank = here && !player.trackTitle && !player.isPlaying;
+        if (!blank) { untitled.stop(); gone = false; }
+        else if (!gone && !untitled.running) untitled.start();
+        if (here && !(blank && gone) && preferred(player) === preferred(best))
             best = started && started !== player && !player.isPlaying && preferred(started) === preferred(player) ? started : player;
         if (player !== best) { wish = null; player = best; }
     }
+    property bool gone: false
+    Timer { id: untitled; interval: 1000; onTriggered: { root.gone = true; root.choose(null); } }
     Instantiator {
         model: Mpris.players
         delegate: Connections {

@@ -101,8 +101,13 @@ Singleton {
 
     readonly property int interval: Config.v.statInterval
     onIntervalChanged: { reader.running = false; again.restart(); }
+    // Only the panel lists processes
+    readonly property bool full: Ui.sheet === "telemetry"
+    onFullChanged: if (reader.running) reader.write(full ? "all\n" : "some\n")
     Process {
         id: reader
+        stdinEnabled: true
+        onStarted: write(root.full ? "all\n" : "some\n")
         command: ["python3", "-I", Quickshell.shellPath("scripts/stats.py"), String(root.interval)]
         stdout: SplitParser { onRead: line => root.take(line) }
         onExited: again.restart()

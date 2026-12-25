@@ -48,6 +48,8 @@ ShellRoot {
         // Anything in quick settings: press night, slide volume 40
         function press(item: string): string { const i = Quick.items[item]; if (!i?.there) return "Not here: " + item; i.press(); return item; }
         function slide(item: string, percent: int): string { const i = Quick.items[item]; if (!i?.there || !i.slider) return "Not here: " + item; i.slide(Math.max(0, Math.min(percent, 100)) / 100); return item; }
+        // An app by its desktop file: open firefox
+        function open(id: string): string { const app = DesktopEntries.byId(id); if (!app) return "No such app: " + id; Launch.open(app); return app.name; }
         function telemetry(): void { Ui.toggle("telemetry", null, 0); }
         function settings(): void { Ui.openSettings(); }
         function page(name: string): void { Ui.openSettings(name); }

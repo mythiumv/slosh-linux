@@ -5,7 +5,7 @@ import qs.core
 import "../core/schema.js" as Schema
 
 Singleton {
-    function run(command) { Quickshell.execDetached(["sh", "-c", command]); }
+    function run(command) { Launch.shell(command); }
     function kwin(shortcut) {
         Quickshell.execDetached(["busctl", "--user", "call", "org.kde.kglobalaccel", "/component/kwin",
             "org.kde.kglobalaccel.Component", "invokeShortcut", "s", shortcut]);
@@ -37,11 +37,11 @@ Singleton {
         case "previous desktop": Desktops.go(Desktops.current - 1); break;
         case "overview": kwin("Overview"); break;
         case "show desktop": kwin("Show Desktop"); break;
-        case "krunner": Quickshell.execDetached(["krunner"]); break;
+        case "krunner": Launch.run(["krunner"], "org.kde.krunner"); break;
         case "search": Ui.toggle("search", bar, along); break;
         case "lock screen": Quickshell.execDetached(["loginctl", "lock-session"]); break;
         case "task manager": run(Config.v.monitorApp); break;
-        case "sound settings": Quickshell.execDetached(["systemsettings", "kcm_pulseaudio"]); break;
+        case "sound settings": Launch.run(["systemsettings", "kcm_pulseaudio"]); break;
         case "command": if (a.command) run(a.command); break;
         }
     }

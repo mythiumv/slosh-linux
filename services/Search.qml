@@ -66,13 +66,13 @@ Singleton {
         if (!open || !q) return [];
         const out = [], low = q.toLowerCase(), total = sum(q);
         if (total !== null) out.push({ title: total, note: "Copy the answer", glyph: "accessories-calculator-symbolic", run: () => Quickshell.clipboardText = total });
-        for (const a of apps(q).slice(0, 5)) out.push({ title: a.name, note: a.genericName || "App", icon: a.icon || "application-x-executable", run: () => a.execute() });
+        for (const a of apps(q).slice(0, 5)) out.push({ title: a.name, note: a.genericName || "App", icon: a.icon || "application-x-executable", run: () => Launch.open(a) });
         if (low.length > 2) for (const s of Schema.S.filter(s => (s.label + " " + s.group).toLowerCase().includes(low)).slice(0, 2))
             out.push({ title: s.label, note: "Slosh settings, " + s.group, glyph: "configure-symbolic", run: () => Ui.openSettings(s.section) });
         for (const f of files) out.push({ title: f.slice(f.lastIndexOf("/") + 1), note: f.slice(0, f.lastIndexOf("/")).replace(Quickshell.env("HOME"), "~") || "/", glyph: "document-open-symbolic",
-            run: () => Quickshell.execDetached(["xdg-open", f]) });
+            run: () => Launch.run(["xdg-open", f]) });
         if (Config.v.searchWeb.includes("%s")) out.push({ title: q, note: "Search the web", glyph: "internet-web-browser-symbolic",
-            run: () => Quickshell.execDetached(["xdg-open", Config.v.searchWeb.replace("%s", () => encodeURIComponent(q))]) });
+            run: () => Launch.run(["xdg-open", Config.v.searchWeb.replace("%s", () => encodeURIComponent(q))]) });
         return out;
     }
     function move(by) { if (results.length) index = (index + by + results.length) % results.length; }

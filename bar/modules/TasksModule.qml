@@ -165,7 +165,7 @@ Grid {
                 }
                 if (list.length) list.push({});
                 const entry = DesktopEntries.byId(app);
-                for (const a of entry?.actions ?? []) list.push({ text: a.name, icon: "arrow-right-symbolic", run: () => a.execute() });
+                for (const a of entry?.actions ?? []) list.push({ text: a.name, icon: "arrow-right-symbolic", run: () => Launch.open(a, entry) });
                 list.push({ text: "New window", icon: "window-new-symbolic", run: () => tm.requestNewInstance(at()) });
                 if (app) list.push({ text: pinned ? "Unpin" : "Pin", icon: "window-pin-symbolic", run: () => root.setPinned(app, !pinned) });
                 if (windows) {

@@ -18,7 +18,7 @@ Sheet {
     function start(app) {
         if (!app) return;
         Ui.sheet = "";
-        app.execute();
+        Launch.open(app);
     }
     Rectangle {
         id: search
@@ -79,7 +79,7 @@ Sheet {
                     if (e.button === Qt.LeftButton) { root.start(app.modelData); return; }
                     const id = app.modelData.id, pins = Config.v.pinned.split(",").map(s => s.trim()).filter(s => s), on = pins.includes(id);
                     const entry = app.modelData;
-                    const list = [{ text: "Open", icon: "arrow-right-symbolic", run: () => entry.execute() },
+                    const list = [{ text: "Open", icon: "arrow-right-symbolic", run: () => Launch.open(entry) },
                         { text: on ? "Unpin" : "Pin to bar", icon: "window-pin-symbolic", run: () => Config.set("pinned", (on ? pins.filter(p => p !== id) : pins.concat([id])).join(",")) }];
                     Ui.menu = list;
                     Ui.sheet = "menu";

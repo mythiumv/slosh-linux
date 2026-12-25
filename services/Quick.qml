@@ -12,7 +12,7 @@ Singleton {
     id: root
     readonly property bool pretend: Quickshell.env("SLOSH_TEST") === "1"
     property var ran: []            // What tests would have done to the real system
-    function run(args) { if (pretend) ran = ran.concat([args.join(" ")]); else Quickshell.execDetached(args); }
+    function run(args) { if (pretend) ran = ran.concat([args.join(" ")]); else Launch.run(args); }
     function page(name) { Ui.sheet = ""; run(["systemsettings", name]); }
 
     property bool awake: false      // The bar holds the screen on

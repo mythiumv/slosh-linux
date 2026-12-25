@@ -61,7 +61,7 @@ Singleton {
     function open() {
         if (!player) return;
         if (player.canRaise) player.raise();
-        else DesktopEntries.heuristicLookup(player.desktopEntry || player.identity)?.execute();
+        else { const app = DesktopEntries.heuristicLookup(player.desktopEntry || player.identity); if (app) Launch.open(app); }
     }
     Timer {
         interval: 500

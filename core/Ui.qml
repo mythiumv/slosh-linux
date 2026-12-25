@@ -1,0 +1,29 @@
+pragma Singleton
+import QtQuick
+import Quickshell
+
+// What is open, and where on the bar it belongs.
+Singleton {
+    property string sheet: ""       // "", launcher, telemetry or menu
+    property bool settings: false
+    property string page: "look"
+    property var screen: null
+    property real along: 0          // Middle of the place it opened from
+    property var menu: []
+
+    function toggle(name, bar, at) {
+        if (sheet === name) { sheet = ""; return; }
+        screen = bar ? bar.screen : Quickshell.screens[0];
+        along = at ?? 0;
+        sheet = name;
+    }
+    function openMenu(items, bar, at) {
+        menu = items;
+        sheet = "";
+        toggle("menu", bar, at);
+    }
+    function openSettings(where) {
+        if (where) page = where;
+        settings = true;
+    }
+}

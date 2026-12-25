@@ -1,0 +1,301 @@
+.pragma library
+// Every setting lives here once. The settings window, defaults, validation and
+// search are all generated from this list.
+// Types: bool, int, real, color, text, choice, font
+
+const sections = [
+    ["look", "Look"], ["motion", "Blob & motion"], ["layout", "Layout"], ["bar", "Bar"],
+    ["apps", "Apps"], ["media", "Now playing"], ["stats", "Telemetry"], ["clock", "Clock & weather"],
+    ["system", "Tray & alerts"], ["actions", "Actions"], ["custom", "Custom modules"], ["profiles", "Profiles"]
+];
+
+const S = [];
+function add(section, group, rows) {
+    for (const r of rows) S.push(Object.assign({ section: section, group: group }, r));
+}
+function bool(key, label, def, hint) { return { key, label, type: "bool", def, hint }; }
+function int(key, label, def, min, max, unit, hint) { return { key, label, type: "int", def, min, max, unit, hint }; }
+function real(key, label, def, min, max, hint) { return { key, label, type: "real", def, min, max, hint }; }
+function color(key, label, def, hint) { return { key, label, type: "color", def, hint }; }
+function text(key, label, def, hint) { return { key, label, type: "text", def, hint }; }
+function choice(key, label, def, options, hint) { return { key, label, type: "choice", def, options, hint }; }
+
+add("look", "Accent", [
+    choice("accentSource", "Accent from", "fixed", ["fixed", "wallpaper", "album art"]),
+    color("accent", "Accent color", "#ffffff", "Bars, graphs, pins and the active desktop dot"),
+    real("accentVivid", "Vividness", 1, 0, 2, "For accents taken from a picture")
+]);
+add("look", "Pills", [
+    color("pillColor", "Pill color", "#202020"),
+    bool("pillGradient", "Gradient", false),
+    color("pillColor2", "Second color", "#3a3a3a", "Used by the gradient"),
+    real("pillOpacity", "Pill opacity", 1, 0, 1),
+    int("corner", "Corner radius", 60, 0, 60, "px", "60 is fully round"),
+    bool("blur", "Blur behind pills", false, "Needs pill opacity below 1"),
+    real("sheen", "Sheen", 0, 0, 1),
+    int("borderWidth", "Border", 0, 0, 4, "px"),
+    color("borderColor", "Border color", "#404040"),
+    int("glow", "Glow", 0, 0, 24, "px"),
+    color("glowColor", "Glow color", "#ffffff"),
+    real("glowOpacity", "Glow strength", 0.3, 0, 1)
+]);
+add("look", "Text and icons", [
+    { key: "font", label: "Font", type: "font", def: "" },
+    real("fontScale", "Text size", 1, 0.7, 1.6),
+    color("textColor", "Text color", "#ffffff"),
+    color("dimColor", "Dim text color", "#9a9a9a"),
+    bool("grayscale", "Black and white icons", true),
+    real("iconSaturation", "Icon color", 0, 0, 1, "How much color stays in black and white mode"),
+    real("iconOpacity", "Icon opacity", 1, 0.2, 1)
+]);
+add("look", "Panels", [
+    color("panelColor", "Panel color", "#1b1b1b", "Launcher and telemetry"),
+    color("cardColor", "Card color", "#2a2a2a"),
+    real("panelOpacity", "Panel opacity", 1, 0.3, 1),
+    int("panelCorner", "Panel corners", 24, 0, 40, "px")
+]);
+
+add("motion", "Feel", [
+    bool("animations", "Animations", true),
+    real("speed", "Speed", 1, 0.25, 3),
+    int("bounce", "Bounce", 45, 0, 90, "%", "0 never overshoots, 90 is very wobbly"),
+    int("spring", "Pill spring", 55, 20, 300, "ms"),
+    int("wobble", "Pill stretch", 14, 0, 60, "%", "How much a pill thins while it stretches")
+]);
+add("motion", "Blob", [
+    bool("blob", "Blob", true),
+    color("blobColor", "Blob color", "#3a3a3a"),
+    bool("blobAccent", "Tint with accent", false),
+    real("blobOpacity", "Blob opacity", 1, 0, 1),
+    int("blobInset", "Blob inset", 4, 0, 20, "px", "Space above and below"),
+    int("blobPad", "Blob padding", 0, -8, 16, "px", "Extra width around what it rests on"),
+    choice("blobHome", "Rests on", "focused app", ["focused app", "start", "nothing"]),
+    int("blobLead", "Leading edge", 38, 10, 300, "ms", "The edge that goes first"),
+    int("blobTrail", "Trailing edge", 70, 10, 500, "ms", "The edge that catches up"),
+    int("blobThin", "Blob stretch", 16, 0, 60, "%", "How much it thins at speed"),
+    int("press", "Press squeeze", 4, 0, 12, "px")
+]);
+add("motion", "Goo", [
+    int("goo", "Goo", 6, 0, 14, "px", "How far shapes melt into each other. Pills close together limit it"),
+]);
+add("motion", "Slingshot", [
+    bool("slingshot", "Slingshot around the screen", true, "Off slides straight across instead"),
+    int("slingshotDelay", "Delay", 200, 1, 2000, "ms", "How long the cursor must stay on the other side"),
+    int("flight", "Flight time", 290, 120, 1200, "ms"),
+    int("recoil", "Recoil", 1300, 0, 5000, "", "Kick given to the outermost pill")
+]);
+
+add("bar", "Position", [
+    choice("edge", "Screen edge", "bottom", ["bottom", "top", "left", "right"]),
+    text("screens", "Monitors", "", "Names such as DP-1, separated by commas. Empty means all"),
+    int("thickness", "Bar size", 44, 28, 96, "px"),
+    int("margin", "Gap to screen edge", 6, 0, 60, "px"),
+    int("sideMargin", "Gap to the sides", 12, 0, 600, "px"),
+    int("pillGap", "Gap between pills", 12, 0, 120, "px"),
+    int("pillPad", "Padding inside pills", 10, 0, 40, "px"),
+    int("moduleGap", "Gap between modules", 8, 0, 60, "px"),
+    int("windowGap", "Gap to windows", 4, 0, 60, "px")
+]);
+add("bar", "Behavior", [
+    choice("hide", "Visibility", "always", ["always", "auto-hide", "over windows"], "Over windows reserves no space"),
+    int("hideDelay", "Hide after", 500, 0, 5000, "ms"),
+    choice("layer", "Layer", "top", ["top", "overlay", "bottom"], "Overlay also covers fullscreen apps")
+]);
+
+add("apps", "Start", [
+    text("startIcon", "Start icon", "archlinux-logo", "Icon name or a picture's full path"),
+    bool("startPlain", "One color", true, "Draws an icon in the text color. Pictures keep their colors"),
+    int("startSize", "Start icon size", 24, 12, 64, "px"),
+    int("launcherColumns", "Launcher columns", 5, 3, 9),
+    int("launcherRows", "Launcher rows", 4, 2, 8)
+]);
+add("apps", "Search bar", [
+    int("searchWidth", "Width", 220, 100, 600, "px"),
+    int("searchGrow", "Grows while typing", 80, 0, 400, "px"),
+    text("searchHint", "Hint", "Search"),
+    choice("searchColors", "Colors", "slosh", ["slosh", "material", "accent"], "Material is its own purple-gray, accent makes a scheme from the accent color"),
+    bool("searchFiles", "Find files", true, "Uses Plasma's file index"),
+    text("searchWeb", "Web search", "https://duckduckgo.com/?q=%s", "%s is what you typed. Empty turns it off")
+]);
+add("apps", "Window list", [
+    text("pinned", "Pinned apps", "firefox,org.kde.dolphin", "Desktop file names, separated by commas"),
+    int("iconSize", "Icon size", 26, 12, 72, "px"),
+    int("iconGap", "Icon spacing", 16, 0, 60, "px"),
+    bool("roundIcons", "Round icons", false),
+    bool("groupApps", "Group windows of one app", true),
+    bool("thisDesktop", "Only this desktop", false),
+    bool("thisScreen", "Only this monitor", false),
+    choice("indicator", "Running indicator", "dot", ["dot", "line", "none"]),
+    bool("appTitles", "Show window titles", false),
+    int("titleWidth", "Title width", 120, 40, 400, "px"),
+    real("startZoom", "Start hover zoom", 1.08, 1, 1.6),
+    real("hoverZoom", "Icon hover zoom", 1, 1, 1.6),
+    bool("tooltips", "Tooltips", true)
+]);
+add("apps", "Desktop dots", [
+    int("dotSize", "Dot size", 6, 3, 16, "px"),
+    int("dotGap", "Dot spacing", 10, 5, 30, "px"),
+    bool("dotsAlways", "Show with one desktop", false)
+]);
+
+add("media", "Song", [
+    bool("mediaHidden", "Hide the player", false, "The note button next to the tray does the same"),
+    bool("mediaArt", "Album art", true),
+    bool("mediaSpin", "Spin the art while playing", false),
+    bool("mediaArtist", "Artist", true),
+    int("mediaWidth", "Text width", 140, 60, 500, "px"),
+    bool("mediaButtons", "Controls", true),
+    bool("mediaProgress", "Progress line", true),
+    text("mediaPlayer", "Preferred player", "", "Part of its name, such as spotify or riff"),
+    bool("mediaHidePaused", "Hide while paused", false)
+]);
+add("media", "Visualizer", [
+    int("vizBars", "Bars", 16, 4, 64),
+    int("vizBarWidth", "Bar width", 3, 1, 12, "px"),
+    real("vizGain", "Gain", 1.4, 0.2, 6),
+    bool("vizMirror", "Mirror", true)
+]);
+
+add("stats", "Pill", [
+    text("statPins", "Pinned stats", "cpu,gpu,ram", "cpu, gpu, ram, vram, net, disk"),
+    choice("statBars", "Bars", "below", ["right", "below", "left", "above", "none"]),
+    bool("statDetail", "Second line", true),
+    int("statInterval", "Refresh", 1000, 250, 10000, "ms")
+]);
+add("stats", "Panel", [
+    text("statCards", "Cards", "cpu,gpu,ram,vram,net,disk,top cpu,top ram", "Shown in this order"),
+    int("statColumns", "Columns", 2, 1, 4),
+    int("statHistory", "Graph length", 45, 15, 240, "", "Readings it shows"),
+    real("graphFill", "Graph fill", 0.25, 0, 1),
+    int("graphLine", "Graph line", 2, 1, 5, "px"),
+    int("statWarn", "Warn above", 90, 50, 101, "%", "101 turns it off"),
+    color("warnColor", "Warning color", "#ff5c5c"),
+    text("monitorApp", "Task manager", "plasma-systemmonitor")
+]);
+
+add("clock", "Clock", [
+    text("clockFormat", "Time", "HH:mm", "HH:mm, h:mm AP, HH:mm:ss"),
+    text("dateFormat", "Date", "dd-MMM-yy", "Empty hides it"),
+    bool("clockBold", "Bold time", false)
+]);
+add("clock", "Weather", [
+    text("weatherPlace", "City", "", "Empty turns weather off. The name is sent to open-meteo.com"),
+    choice("weatherUnit", "Unit", "celsius", ["celsius", "fahrenheit"]),
+    int("weatherEvery", "Refresh", 30, 10, 240, "min")
+]);
+
+add("system", "Tray", [
+    bool("trayArrow", "Tuck icons behind an arrow", true),
+    text("trayKeep", "Always on the bar", "", "Parts of names, separated by commas. Ctrl+click an icon does the same"),
+    int("trayIconSize", "Icon size", 18, 10, 48, "px"),
+    int("trayGap", "Icon spacing", 12, 0, 40, "px"),
+    text("trayHidden", "Never show", "", "Parts of names, separated by commas")
+]);
+add("system", "Notifications", [
+    bool("notices", "Show notifications", true, "Only when Plasma's own panel is gone; until then Plasma shows them"),
+    bool("noticeQuiet", "Do not disturb", false, "Only urgent ones come through"),
+    int("noticeTime", "Stay for", 6, 2, 60, "s", "Pointing at one keeps it open"),
+    int("noticeMax", "Most at once", 4, 1, 8),
+    choice("noticeSide", "Side", "right", ["left", "right"])
+]);
+add("system", "Sound", [
+    int("volumeStep", "Volume step", 5, 1, 20, "%"),
+    int("volumeMax", "Highest volume", 100, 50, 150, "%"),
+    bool("volumeText", "Show percentage", true)
+]);
+
+const actionNames = ["nothing", "launcher", "settings", "telemetry", "play or pause", "next song", "previous song",
+    "open player", "volume up", "volume down", "mute", "next desktop", "previous desktop", "overview",
+    "show desktop", "krunner", "search", "lock screen", "task manager", "sound settings", "command"];
+
+// Default action of each place and gesture
+const actionPlaces = {
+    start: { left: "launcher", middle: "overview", right: "settings", up: "nothing", down: "nothing" },
+    desktops: { left: "nothing", middle: "overview", right: "settings", up: "previous desktop", down: "next desktop" },
+    title: { left: "overview", middle: "nothing", right: "settings", up: "nothing", down: "nothing" },
+    media: { left: "open player", middle: "play or pause", right: "nothing", up: "volume up", down: "volume down" },
+    visualizer: { left: "play or pause", middle: "nothing", right: "nothing", up: "volume up", down: "volume down" },
+    stats: { left: "telemetry", middle: "task manager", right: "settings", up: "volume up", down: "volume down" },
+    volume: { left: "mute", middle: "nothing", right: "sound settings", up: "volume up", down: "volume down" },
+    clock: { left: "nothing", middle: "nothing", right: "settings", up: "nothing", down: "nothing" },
+    weather: { left: "nothing", middle: "nothing", right: "settings", up: "nothing", down: "nothing" },
+    battery: { left: "nothing", middle: "nothing", right: "settings", up: "nothing", down: "nothing" },
+    settings: { left: "settings", middle: "nothing", right: "nothing", up: "nothing", down: "nothing" }
+};
+const gestures = [["left", "Click"], ["middle", "Middle click"], ["right", "Right click"], ["up", "Scroll up"], ["down", "Scroll down"]];
+
+const modules = [["start", "Start"], ["search", "Search"], ["tasks", "Apps"], ["desktops", "Desktop dots"],
+    ["title", "Window title"], ["media", "Now playing"], ["visualizer", "Visualizer"], ["stats", "Telemetry"],
+    ["weather", "Weather"], ["tray", "Tray"], ["player", "Player button"], ["volume", "Volume"], ["battery", "Battery"], ["clock", "Clock"],
+    ["settings", "Settings"]];
+
+// Values without a plain control of their own
+const extra = {
+    layout: { start: [["start"], ["search", "tasks", "desktops"]], center: [["media"]], end: [["stats"], ["tray", "player", "volume", "clock"]] },
+    actions: {},
+    custom: []
+};
+
+const motionPresets = {
+    "Slosh": {},
+    "Calm": { bounce: 10, spring: 75, blobLead: 52, blobTrail: 85, goo: 5, recoil: 500 },
+    "Jelly": { bounce: 75, spring: 70, blobLead: 48, blobTrail: 100, goo: 9, wobble: 30, blobThin: 28, recoil: 2200 },
+    "Honey": { bounce: 15, spring: 120, blobLead: 75, blobTrail: 190, goo: 11, flight: 520, wobble: 35, blobThin: 34 },
+    "Snappy": { bounce: 25, spring: 35, blobLead: 22, blobTrail: 40, goo: 5, flight: 200, slingshotDelay: 80 },
+    "Off": { animations: false }
+};
+const themes = {
+    "Mono": {},
+    "Glass": { pillColor: "#101014", pillOpacity: 0.55, blur: true, borderWidth: 1, borderColor: "#30ffffff", sheen: 0.35, blobColor: "#ffffff", blobOpacity: 0.16, panelOpacity: 0.85 },
+    "Paper": { pillColor: "#f2f0ec", blobColor: "#d8d4cc", textColor: "#1a1a1a", dimColor: "#6d6a65", accent: "#1a1a1a", panelColor: "#f2f0ec", cardColor: "#e4e1db", borderColor: "#c9c5bd" },
+    "Cachy": { pillColor: "#10201e", blobColor: "#1d4a43", accent: "#00d1a4", dimColor: "#83a8a1", panelColor: "#0d1a18", cardColor: "#152a27", grayscale: false },
+    "Ember": { pillColor: "#1e1614", blobColor: "#5a2a18", accent: "#ff7a3c", dimColor: "#a8948c", panelColor: "#191210", cardColor: "#2a1f1b", glow: 10, glowColor: "#ff7a3c" },
+    "Chameleon": { accentSource: "wallpaper", blobAccent: true, blobOpacity: 0.45 }
+};
+
+const byKey = {};
+for (const s of S) byKey[s.key] = s;
+
+function copy(v) { return JSON.parse(JSON.stringify(v)); }
+
+function defaults() {
+    const d = copy(extra);
+    for (const s of S) d[s.key] = s.def;
+    return d;
+}
+
+function validLayout(l) {
+    const clean = side => (Array.isArray(l[side]) ? l[side] : [])
+        .map(p => Array.isArray(p) ? p.filter(m => typeof m === "string") : []).filter(p => p.length);
+    return { start: clean("start"), center: clean("center"), end: clean("end") };
+}
+
+// Returns a usable value, or undefined when it cannot be repaired.
+function check(key, v) {
+    if (key === "layout") return v && typeof v === "object" ? validLayout(v) : undefined;
+    if (key === "actions") return v && typeof v === "object" && !Array.isArray(v) ? v : undefined;
+    if (key === "custom") return Array.isArray(v) ? v.filter(c => c && typeof c.name === "string" && c.name) : undefined;
+    const s = byKey[key];
+    if (!s) return undefined;
+    switch (s.type) {
+    case "bool": return typeof v === "boolean" ? v : undefined;
+    case "int": case "real": {
+        if (typeof v !== "number" || !isFinite(v)) return undefined;
+        const n = Math.min(Math.max(v, s.min), s.max);
+        return s.type === "int" ? Math.round(n) : n;
+    }
+    case "color": return typeof v === "string" && /^#([0-9a-f]{6}|[0-9a-f]{8})$/i.test(v) ? v.toLowerCase() : undefined;
+    case "choice": return s.options.includes(v) ? v : undefined;
+    default: return typeof v === "string" ? v : undefined;
+    }
+}
+
+// Keeps only valid values that differ from the defaults.
+function clean(values) {
+    const d = defaults(), out = {};
+    for (const k in values) {
+        const v = k in d ? check(k, values[k]) : undefined;
+        if (v !== undefined && JSON.stringify(v) !== JSON.stringify(d[k])) out[k] = v;
+    }
+    return out;
+}

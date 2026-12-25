@@ -1,0 +1,95 @@
+#!/bin/bash
+# Installs Slosh for this user. No root needed.
+#   ./install.sh                 install or update
+#   ./install.sh --replace-panel also remove Plasma's own panel (a backup is kept)
+#   ./install.sh --uninstall     remove it again; your settings are kept
+set -euo pipefail
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+config=${XDG_CONFIG_HOME:-$HOME/.config}
+share=${XDG_DATA_HOME:-$HOME/.local/share}
+target=$config/quickshell/slosh
+backup=$config/slosh/plasma-layout-backup
+
+plasma() { busctl --user --json=short call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s "$1"; }
+stop() { qs -c slosh kill >/dev/null 2>&1 || true; }
+
+# How many panels Plasma has, or nothing when Plasma does not answer
+panels() { plasma 'print(panels().length)' | python3 -c 'import json, sys; print(int(json.load(sys.stdin)["data"][0]))'; }
+
+case ${1:-} in
+--uninstall)
+    stop
+    if [ -f "$backup" ] && [ "$(panels)" = 0 ]; then
+        plasma 'loadTemplate("org.kde.plasma.desktop.defaultPanel")' >/dev/null
+        echo "Plasma's standard panel is back. Your old layout is saved in $backup."
+    fi
+    rm -rf "$target"
+    rm -f "$config/autostart/slosh.desktop" "$share/applications/slosh.desktop"
+    echo "Slosh is gone. Your settings are still in $config/slosh."
+    exit ;;
+''|--replace-panel) ;;
+*) sed -n '2,5s/^# \?//p' "$0"; exit 1 ;;
+esac
+
+missing=()
+command -v qs >/dev/null || missing+=(quickshell)
+command -v python3 >/dev/null || missing+=(python)
+for module in kde/taskmanager:plasma-workspace kde/kirigami:kirigami; do
+    [ -d "/usr/lib/qt6/qml/org/${module%%:*}" ] || missing+=("${module##*:}")
+done
+if [ ${#missing[@]} -gt 0 ]; then
+    echo "Slosh needs these first:  sudo pacman -S ${missing[*]}"
+    exit 1
+fi
+
+stop
+mkdir -p "$config/quickshell" "$config/autostart" "$share/applications" "$config/slosh"
+new=$(mktemp -d "$config/quickshell/.slosh-new.XXXXXX")
+for part in shell.qml core services ui bar panels settings shaders scripts tests; do cp -r "$here/$part" "$new/"; done
+rm -rf "$target"
+mv "$new" "$target"
+chmod 755 "$target"
+
+cat > "$config/autostart/slosh.desktop" <<D
+[Desktop Entry]
+Type=Application
+Name=Slosh
+Exec=qs -c slosh
+Icon=preferences-desktop-theme
+OnlyShowIn=KDE;
+D
+cat > "$share/applications/slosh.desktop" <<D
+[Desktop Entry]
+Type=Application
+Name=Slosh Settings
+Comment=Customize the Slosh bar
+Exec=qs -c slosh ipc call slosh settings
+Icon=preferences-desktop-theme
+Categories=Settings;
+Actions=launcher;telemetry;
+
+[Desktop Action launcher]
+Name=Open the launcher
+Exec=qs -c slosh ipc call slosh launcher
+
+[Desktop Action telemetry]
+Name=Open telemetry
+Exec=qs -c slosh ipc call slosh telemetry
+D
+
+if [ "${1:-}" = --replace-panel ] && [ "$(panels)" != 0 ]; then
+    # Never without a backup, and Slosh starts either way
+    layout=$config/plasma-org.kde.plasma.desktop-appletsrc
+    [ -f "$layout" ] || layout=$config/plasmashell-appletsrc
+    if grep -q "^plugin=org.kde.panel" "$layout" && cp "$layout" "$backup" && plasma 'panels().forEach(p => p.remove())' >/dev/null; then
+        rm -f "$config/slosh/plasma-panels.json"
+        echo "Plasma's panel is removed. Its layout is saved in $backup."
+        echo "Plasma keeps notifications to itself until it restarts. Log out and in, or run:"
+        echo "  systemctl --user restart plasma-plasmashell.service"
+    else
+        echo "Plasma's panel could not be removed, so it was left alone."
+    fi
+fi
+
+[ -n "${SLOSH_NO_START:-}" ] || setsid -f qs -c slosh >/dev/null 2>&1
+echo "Slosh is installed and starts with Plasma. Right-click Start for its settings."

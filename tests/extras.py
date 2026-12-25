@@ -1,0 +1,41 @@
+"""Tray popup and player button, with fake icons and a fake song. Only for a session of its own:
+tests/nested.sh 1 "python3 $PWD/tests/extras.py"
+"""
+import os, re
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "mouse.py")).read().split("pills=st()")[0])
+SHOT = os.environ.get("SHOTS")
+def shot(n):
+    if SHOT: subprocess.run(["spectacle", "-b", "-n", "-m", "-o", f"{SHOT}/{n}.png"], capture_output=True)
+log = open(S + "/tray.txt", "w")
+icons = subprocess.Popen(["qml6", "--apptype", "widget", D + "/tests/tray.qml"], env=dict(env, QT_QPA_PLATFORM="wayland"), stdout=log, stderr=log)
+song = subprocess.Popen([sys.executable, D + "/tests/song.py"]); time.sleep(3)
+def tray(): return json.loads(call("probe", "tray"))
+def where(tip): return json.loads(call("probe", "where", tip) or "null")
+def center(): return [p["length"] for p in st()["pills"] if p["side"] == "center"][0]
+def click(x, y, b=272, wait=700): mouse(f"m {x} {y} w 300 d {b} w 60 u {b} w {wait}")
+t = tray(); ok("all icons wait behind the arrow", len(t["behind"]) == 5 and not t["bar"], (t, open(S + "/tray.txt").read()[:300]))
+shot("x-rest")
+at = where("Hidden icons"); ok("the arrow is there", at, at)
+click(at, Y); ok("it opens the popup", st()["sheet"] == "tray", st()["sheet"]); mouse("m 900 300 w 200"); shot("x-open")
+click(at, Y); ok("and closes it", st()["sheet"] == "", st()["sheet"]); time.sleep(.5)
+click(at, Y)
+row = Y - 22 - 10 - 30 - 28     # First row of the popup, roughly
+click(at, row); ok("clicking an icon reaches its app", "activated" in open(S + "/tray.txt").read(), open(S + "/tray.txt").read()); ok("and closes the popup", st()["sheet"] == "", st()["sheet"]); time.sleep(.5)
+click(at, Y); mouse(f"h 29 m {at} {row} w 300 d 272 w 60 u 272 w 300 r 29 w 500"); t = tray()
+print("    ", t, call("slosh", "get", "trayKeep"))
+ok("ctrl+click moves an icon to the bar", len(t["bar"]) >= 1, t)
+call("slosh", "close"); time.sleep(.5); call("slosh", "set", "trayKeep", '""')
+call("slosh", "set", "trayArrow", "false"); time.sleep(.6); t = tray(); ok("without the arrow all are on the bar", len(t["bar"]) == 5 and not t["behind"], t)
+call("slosh", "set", "trayArrow", "true"); time.sleep(.6)
+at = where("Hidden icons"); click(at, Y, wait=400); icons.kill(); time.sleep(1.5); s = st(); ok("popup closes when its icons are gone", s["sheet"] == "" and tray()["behind"] == [], (s["sheet"], tray()))
+ok("the player shows", center() > 100, center())
+at = where("Hide player"); click(at, Y); ok("the button hides it", not any(p["shown"] for p in st()["pills"] if p["side"] == "center"), st()["pills"]); mouse("m 900 300 w 300"); shot("x-hidden")
+at = where("Show player"); ok("the button stays", at, at)
+click(at, Y); ok("and brings it back", any(p["shown"] for p in st()["pills"] if p["side"] == "center"), st()["pills"])
+click(where("Hide player"), Y, wait=100); time.sleep(.6); saved = json.load(open(S + "/cfg/config.json")); ok("it is remembered", saved["values"].get("mediaHidden") is True, saved)
+song.kill(); time.sleep(1); ok("no song, no button", where("player") is None, where("player"))
+call("slosh", "set", "bounce", "33"); ok("a setting is saved at once", (time.sleep(.1), json.load(open(S + "/cfg/config.json")))[1]["values"].get("bounce") == 33)
+bad = sorted({re.sub(r"\x1b\[[0-9;]*m", "", l).strip() for l in open(S + "/mouse.txt") if ("WARN" in l or "ERROR" in l) and not re.search("built against|portal|pipewire|Could not load icon|Unable to create pixmap for tray icon", l, re.I)})
+ok("no warnings", not bad, bad[:8])
+q.terminate(); w.kill(); rat.kill()
+sys.exit(bool(failures))

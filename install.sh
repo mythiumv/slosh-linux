@@ -1,7 +1,7 @@
 #!/bin/bash
-# Installs Slosh for this user. No root needed.
-#   ./install.sh                 install or update
-#   ./install.sh --replace-panel also remove Plasma's own panel (a backup is kept)
+# Installs Slosh for this user. Only missing packages need sudo.
+#   ./install.sh                 install or update; asks about Plasma's own panel
+#   ./install.sh --replace-panel remove that panel without asking (a backup is kept)
 #   ./install.sh --uninstall     remove it again; your settings are kept
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -33,15 +33,19 @@ case ${1:-} in
 *) sed -n '2,5s/^# \?//p' "$0"; exit 1 ;;
 esac
 
-missing=()
-command -v qs >/dev/null || missing+=(quickshell)
-command -v python3 >/dev/null || missing+=(python)
-for module in kde/taskmanager:plasma-workspace kde/kirigami:kirigami; do
-    [ -d "/usr/lib/qt6/qml/org/${module%%:*}" ] || missing+=("${module##*:}")
-done
-if [ ${#missing[@]} -gt 0 ]; then
-    echo "Slosh needs these first:  sudo pacman -S ${missing[*]}"
+if [ "$EUID" = 0 ]; then echo "Run this as yourself, without sudo. It asks for your password if it needs it."; exit 1; fi
+if ! command -v pacman >/dev/null; then echo "This installer is for CachyOS and other Arch systems."; exit 1; fi
+if ! command -v plasmashell >/dev/null || [[ ${XDG_CURRENT_DESKTOP:-} != *KDE* || ${XDG_SESSION_TYPE:-} != wayland ]]; then
+    echo "Slosh needs KDE Plasma on Wayland. Log in to a Plasma (Wayland) session and run this again."
     exit 1
+fi
+
+missing=$(pacman -T quickshell python kirigami plasma-workspace plasma-desktop pipewire pipewire-audio libnotify gcc wayland || true)
+if [ -n "$missing" ]; then
+    echo "Slosh needs:" $missing
+    # Arch does not support installing without updating: Quickshell has to match the installed Qt
+    echo "pacman installs that together with your system updates, and asks first."
+    sudo pacman -Syu --needed $missing
 fi
 
 stop
@@ -105,7 +109,13 @@ Name=Open telemetry
 Exec=qs -c slosh ipc call slosh telemetry
 D
 
-if [ "${1:-}" = --replace-panel ] && [ "$(panels)" != 0 ]; then
+replace=${1:-}
+if [ -z "$replace" ] && [ -t 0 ] && [ "$(panels 2>/dev/null || echo 0)" != 0 ]; then
+    echo "Slosh can replace Plasma's own panel. Your layout is saved first; uninstalling brings back the standard panel."
+    read -rp "Remove Plasma's panel? [y/N] " answer
+    [[ $answer != [yY]* ]] || replace=--replace-panel
+fi
+if [ "$replace" = --replace-panel ] && [ "$(panels)" != 0 ]; then
     # Never without a backup, and Slosh starts either way
     layout=$config/plasma-org.kde.plasma.desktop-appletsrc
     [ -f "$layout" ] || layout=$config/plasmashell-appletsrc
@@ -121,5 +131,5 @@ fi
 
 # So Plasma finds the new icon right away
 command -v kbuildsycoca6 >/dev/null && kbuildsycoca6 >/dev/null 2>&1 || true
-[ -n "${SLOSH_NO_START:-}" ] || setsid -f qs -c slosh >/dev/null 2>&1
+[ -n "${SLOSH_NO_START:-}" ] || setsid -f qs -c slosh </dev/null >/dev/null 2>&1
 echo "Slosh is installed and starts with Plasma. Right-click Start for its settings."

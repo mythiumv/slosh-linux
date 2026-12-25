@@ -27,7 +27,7 @@ Sheet {
             text: "bars: " + Config.v.statBars
             onClicked: { const o = ["right", "below", "left", "above", "none"]; Config.set("statBars", o[(o.indexOf(Config.v.statBars) + 1) % o.length]); }
         }
-        Link { id: monitor; anchors.right: parent.right; text: "task manager"; onClicked: { Ui.sheet = ""; Actions.run(Config.v.monitorApp); } }
+        Link { id: monitor; anchors.right: parent.right; text: "task manager"; onClicked: { Ui.sheet = ""; Actions.taskManager(); } }
     }
     Flickable {
         x: 8; y: head.y + head.height + 8

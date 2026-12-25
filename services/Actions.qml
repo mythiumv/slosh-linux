@@ -10,7 +10,7 @@ Singleton {
         Quickshell.execDetached(["busctl", "--user", "call", "org.kde.kglobalaccel", "/component/kwin",
             "org.kde.kglobalaccel.Component", "invokeShortcut", "s", shortcut]);
     }
-    function taskManager() { if (Config.v.monitorApp) run(Config.v.monitorApp); else { Ui.sheet = ""; Ui.tasks = !Ui.tasks; } }
+    function taskManager() { if (Config.v.monitorApp) run(Config.v.monitorApp); else { Ui.sheet = ""; if (!Ui.tasks || !Procs.raise()) Ui.tasks = !Ui.tasks; } }
     // { do: one of Schema.actionNames, command: text }
     function chosen(place, gesture) {
         const own = Config.v.actions[place + "." + gesture];

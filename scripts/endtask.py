@@ -1,8 +1,10 @@
-"""Ends the app a window belongs to: endtask.py <pid>... [not <pid>...]
+"""Ends the app a window belongs to: endtask.py [only] <pid>... [not <pid>...]
 
 Takes the process, what it started and its helpers, never what merely shares a
 terminal or launcher with it. The pids after "not" have windows of their own, like an editor
-opened from a terminal, and stay with all they started. Asks first (TERM), then insists (KILL)."""
+opened from a terminal, and stay with all they started. Asks first (TERM), then insists (KILL).
+"only" ends just those processes. A pid may be written pid@start (from /proc/<pid>/stat),
+and is then left alone if its number has gone to another process since."""
 import json, os, signal, sys, time
 
 NEVER = {"systemd", "init", "kwin_wayland", "kwin_wayland_wr", "Xwayland", "plasmashell", "dbus-daemon", "dbus-broker", "dbus-broker-lau",
@@ -50,10 +52,17 @@ def family(all, pid, spare=()):
     found.pop(os.getpid(), None)
     return list(found.values())
 
-def end(pids, spare=(), patience=2.0):
+def protected(p):
+    """Never ended: other users' processes, the desktop, and Slosh with its helpers"""
+    return p["uid"] != os.getuid() or p["name"] in NEVER or p["group"].rsplit("/", 1)[-1].startswith("app-slosh@")
+
+def end(pids, spare=(), patience=2.0, only=False, born={}):
     all, targets = snapshot(), {}
     for pid in pids:
-        for p in family(all, pid, [s for s in spare if s not in pids]): targets[p["pid"]] = p
+        if pid in born and (pid not in all or all[pid]["born"] != born[pid]): continue
+        if only: found = [all[pid]] if pid in all and pid != os.getpid() and not protected(all[pid]) else []
+        else: found = family(all, pid, [s for s in spare if s not in pids])
+        for p in found: targets[p["pid"]] = p
     held = []       # A pidfd keeps meaning the same process, even if its number is reused
     for pid, p in targets.items():
         try: fd = os.pidfd_open(pid)
@@ -75,6 +84,15 @@ def end(pids, spare=(), patience=2.0):
 
 if __name__ == "__main__":
     args = sys.argv[1:]
+    only = args[:1] == ["only"]
     cut = args.index("not") if "not" in args else len(args)
-    number = lambda list: [int(a) for a in list if a.isdigit() and int(a) > 1]
-    print(json.dumps(end(number(args[:cut]), number(args[cut:]))))
+    born = {}
+    def number(list):
+        out = []
+        for a in list:
+            pid, _, start = a.partition("@")
+            if not pid.isdigit() or int(pid) <= 1 or start and not start.isdigit(): continue
+            out.append(int(pid))
+            if start: born[int(pid)] = int(start)
+        return out
+    print(json.dumps(end(number(args[only:cut]), number(args[cut:]), only=only, born=born)))

@@ -224,7 +224,8 @@ def main():
                 time.sleep(INTERVAL)
 
 
-try:
-    main()
-except (BrokenPipeError, KeyboardInterrupt):
-    pass
+if __name__ == "__main__":      # procs.py borrows from this file
+    try:
+        main()
+    except (BrokenPipeError, KeyboardInterrupt):
+        pass

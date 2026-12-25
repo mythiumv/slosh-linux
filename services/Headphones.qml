@@ -55,7 +55,7 @@ Singleton {
     Process {
         id: lister
         // Kept for a month
-        command: ["sh", "-c", 'mkdir -p "${2%/*}" && { [ -s "$2" ] && [ -z "$(find "$2" -mtime +30)" ] || { curl -fsSL --max-time 30 --max-filesize 8000000 -A slosh -o "$2.new" -- "$1" && mv -f "$2.new" "$2"; } || [ -s "$2" ]; } && cat "$2"', "sh", root.site + "INDEX.md", root.listPath]
+        command: ["sh", "-c", 'mkdir -p "${2%/*}" && { [ -s "$2" ] && [ -z "$(find "$2" -mtime +30)" ] || { curl -fsSL --max-time 30 --max-filesize 8000000 -o "$2.new" -- "$1" && mv -f "$2.new" "$2"; } || [ -s "$2" ]; } && cat "$2"', "sh", root.site + "INDEX.md", root.listPath]
         stdout: StdioCollector { onStreamFinished: { root.list = text; root.problem = text ? "" : "The AutoEQ list could not be loaded. Are you online?"; } }
     }
     function pick(entry) {
@@ -63,7 +63,7 @@ Singleton {
         const name = L.fileName(entry.name + " (" + entry.by + ")");
         if (kept.includes(name)) { use(name); return; }
         getter.name = name;
-        getter.command = ["curl", "-fsSL", "--max-time", "20", "--max-filesize", "100000", "-A", "slosh", "--", site + entry.path + "/" + encodeURIComponent(entry.name) + "%20ParametricEQ.txt"];
+        getter.command = ["curl", "-fsSL", "--max-time", "20", "--max-filesize", "100000", "--", site + entry.path + "/" + encodeURIComponent(entry.name) + "%20ParametricEQ.txt"];
         getter.running = true;
     }
     Process {

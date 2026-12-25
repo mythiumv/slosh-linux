@@ -81,7 +81,11 @@ The blob rests on the app you are using, follows the cursor, and slingshots arou
 **Also in there**
 
 - **Alt+Tab** with live previews or large icons
-- **Audio Lab**: equalizer, microphone effects, volume per app, and sharing an app's sound. All off until you turn it on
+- **Audio Lab**: equalizer with 23 presets, bass, vocals and treble, distortion, pitch and reverb, effects such as radio or concert hall, and a volume boost up to 400% with a limiter. All off until you turn it on
+- **Headphones**: search the [AutoEQ](https://github.com/jaakkopasanen/AutoEq) list for yours and link the profile to an output
+- **Apps**: volume and output of each app, also in quick settings
+- **Microphone**: effects, and sharing an app's sound with the people you talk to
+- **Visualizer**: small frequency bars next to the tray while something plays
 - **Digital vibrance** for NVIDIA cards, on Wayland
 - **A tray** that tucks its icons behind an arrow, and draws them in one color
 - **Command modules** that show the output of your own scripts
@@ -125,6 +129,9 @@ qs -c slosh ipc call slosh set bounce 70
 
 - Settings live in `~/.config/slosh/config.json`. You can edit it by hand while Slosh runs; only what differs from the defaults is in there.
 - Importing a shared profile never brings its commands along.
+- Searching for headphones loads AutoEQ's list from GitHub, and picking one loads its profile. Used ones stay on your computer, and nothing about your devices is sent.
+- An app with an output of its own plays there without Audio Lab's effects, as those belong to the default output.
+- Changing the pitch delays the sound by about 60 ms, up to 90 ms for a whole octave down. At 0 there is no delay from it.
 - Weather is off until you enter a city. The name then goes to open-meteo.com.
 - Alt+Tab is shown by KWin itself, so it keeps working even when Slosh does not run. Turn it off under Settings > Tools > Alt+Tab to get the one you had before. After an update of Slosh, its look may need one login to change.
 - Digital vibrance talks to the NVIDIA driver directly. Slosh sets it again after a restart. A driver update may break it until Slosh catches up; it then turns itself off.
@@ -148,4 +155,4 @@ qml6 tests/schema_check.qml
 
 ## License
 
-[MIT](LICENSE). Built with [Quickshell](https://quickshell.org).
+[MIT](LICENSE). Built with [Quickshell](https://quickshell.org). Headphone profiles come from [AutoEQ](https://github.com/jaakkopasanen/AutoEq) by Jaakko Pasanen (MIT) and the people who measured them. The limiter and reverb are Steve Harris's LADSPA plugins, the pitch comes from [Rubber Band](https://breakfastquay.com/rubberband/); both are installed as packages.

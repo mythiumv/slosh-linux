@@ -1,5 +1,5 @@
 """Clipboard history and pasting. Only for a session of its own, with a history of its own:
-tests/nested.sh 1 "python3 $PWD/tests/clips.py history|popup|limits|paste|apps|lend|still"
+tests/nested.sh 1 "python3 $PWD/tests/clips.py history|popup|limits|paste|slow|together|apps|lend|still"
 SLOSH_X=1 tests/nested.sh 1 "python3 $PWD/tests/clips.py x11"
 SLOSH_CHECKS=A=1 tests/nested.sh 1 "python3 $PWD/tests/clips.py rights"
 """
@@ -16,6 +16,9 @@ if len(sys.argv) > 1 and sys.argv[1] == "pad":
         t.get_buffer().connect("changed", changed)
         keys = Gtk.EventControllerKey(propagation_phase=Gtk.PropagationPhase.CAPTURE)
         def key(c, k, code, mods):
+            if name.startswith("Deaf") and k in (Gdk.KEY_v, Gdk.KEY_V) and mods & Gdk.ModifierType.CONTROL_MASK:     # Not ready for keys at once, or never
+                w.presses = getattr(w, "presses", 0) + 1
+                if name == "Deaf" or w.presses < 2: return True
             if k != Gdk.KEY_F5: return False
             kind, what = json.load(open(f"{folder}/copy.json")); raw = lambda m, d: Gdk.ContentProvider.new_for_bytes(m, GLib.Bytes.new(d))
             text = lambda s: Gdk.ContentProvider.new_for_value(s)
@@ -161,6 +164,16 @@ if PART == "together":      # The emoji popup with the real helper
     ok("and is still open", emoji()["open"]); key(ENTER, wait=60); key(ENTER, wait=60); time.sleep(2.5); ok("two quick picks both go in", got() == "🍕ABmine🍕🍕🍕", got())
     key(ESC); ok("Escape closes it", not emoji()["open"]); time.sleep(.6); mouse("h 29 w 30 k 47 w 30 r 29 w 400"); ok("and the clipboard is as before", got().endswith("mine"), got())
     ok("only what was copied is in the history", names() == ["mine"], names())
+
+if PART == "slow":      # Apps that are not ready for keys when they come back to the front
+    META = 125; real = lambda k: mouse(f"h {META} w 40 k {k} w 60 r {META} w 1400")
+    pad("Deafish"); copy("text", "mine"); real(52); typed("pizza"); key(ENTER); time.sleep(2); ok("one that misses the first press gets another", got("Deafish") == "🍕", (got("Deafish"), paste())); time.sleep(.5)
+    pads["Deafish"].kill(); time.sleep(.6); pad("Deaf"); real(52); typed("pizza"); key(ENTER); time.sleep(4.5); ok("one that takes nothing", got("Deaf") == "" and paste()["last"] == "copied", (got("Deaf"), paste())); pads["Deaf"].kill(); time.sleep(.5)
+    pad("After"); mouse("h 29 w 30 k 47 w 30 r 29 w 500"); ok("leaves it on the clipboard", got("After") == "🍕", got("After")); time.sleep(.3)
+    real(47); key(ENTER); time.sleep(1); ok("Super+V pastes too", len(got("After")) == 2, got("After")); real(47); key(ENTER); time.sleep(1); ok("twice in a row", len(got("After")) == 3, got("After"))
+    blob = lambda: [round(x) for x in json.loads(call("probe", "blob"))]; put("blobHome", "focused app", 1.2); b = blob()
+    real(52); c = blob(); ok("the bar's blob stays where it is", st()["sheet"] == "emoji" and c == b and b[1] > b[0], (b, c)); shot("c-blob"); mouse("h 29 w 30 k 46 w 30 r 29 w 500"); ok("Ctrl+C copies and closes", st()["sheet"] == ""); n = got("After"); mouse("h 29 w 30 k 47 w 30 r 29 w 500"); ok("and it is on the clipboard", len(got("After")) == len(n) + 1 and got("After")[-1] == "🍕", got("After"))
+    ok("the log says how it went, not what", "taken" in open(S + "/mouse.txt").read() and "🍕" not in open(S + "/mouse.txt").read(), "")
 
 if PART == "apps":
     w.kill()        # It would share a button with the Qt app

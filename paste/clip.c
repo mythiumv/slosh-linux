@@ -3,7 +3,9 @@
 //   slosh-clip set text|image|files <file>    puts it on the clipboard
 //   slosh-clip say <words>                    puts words on it
 //   slosh-clip lend <words>                   does so until they are pasted, then puts back what was there
-// The last three come back once it is there; a copy of them stays to hand it out, as Wayland wants.
+// Say comes back once it is there; a copy of it stays to hand it out, as Wayland wants. The other
+// two do so too, but first say "ready", "read" each time an app takes it, and "unread" when none did:
+// then what was lent stays on the clipboard.
 #define _GNU_SOURCE
 #include <errno.h>
 #include <fcntl.h>
@@ -20,6 +22,7 @@
 
 #define MARK "application/x-slosh-lent"                 // Not for the history
 #define BACK "application/x-slosh-back"                 // Nor is what was put back
+#define KEPT "application/x-slosh-kept"                 // From the history, so it is known
 #define HINT "x-kde-passwordManagerHint"
 #define GNOME "x-special/gnome-copied-files"
 #define TEXTMAX (8u << 20)
@@ -131,6 +134,10 @@ static char *take(struct offer *o, const char *mime, size_t most, size_t *len) {
 
 // Handing out
 
+static int told = -1;                                   // Where the one that was started listens
+static void report(const char *what) { if (told >= 0 && write(told, what, strlen(what)) < 0) told = -1; }
+static void enough(void) { if (told >= 0) close(told); told = -1; }
+
 static void on_send(void *d, struct wl_proxy *s, const char *mime, int fd) {
     fcntl(fd, F_SETFL, O_NONBLOCK);
     for (int i = 0; i < count; i++) if (!strcmp(items[i].mime, mime)) {
@@ -145,6 +152,7 @@ static void on_send(void *d, struct wl_proxy *s, const char *mime, int fd) {
     }
     close(fd);
     reads++;
+    report("read\n");
 }
 static void on_cancelled(void *d, struct wl_proxy *s) { if (d == (void *)(long)gone) exit(0); }
 static void (*const source_l[])(void) = {(void (*)(void))on_send, (void (*)(void))on_cancelled};
@@ -161,8 +169,16 @@ static void put_text(char *t, size_t n) {
     static const char *kinds[] = {"text/plain;charset=utf-8", "text/plain", "UTF8_STRING", "STRING", "TEXT"};
     for (int i = 0; i < 5; i++) put(kinds[i], t, n);
 }
-static void stay(void) {
-    if (fork()) _exit(0);
+static void stay(int talk) {
+    int p[2];
+    if (talk && pipe2(p, O_CLOEXEC)) talk = 0;
+    if (fork()) {
+        char b[256];
+        ssize_t n;
+        if (talk) { close(p[1]); while ((n = read(p[0], b, sizeof b)) > 0) if (write(1, b, n) < 0) break; }
+        _exit(0);
+    }
+    if (talk) { close(p[0]); told = p[1]; report("ready\n"); }
     setsid();
     int n = open("/dev/null", O_RDWR);
     dup2(n, 0); dup2(n, 1); dup2(n, 2);
@@ -207,6 +223,8 @@ static void look(const char *folder, int pictures) {
     const char *kind = NULL;
     if (!now || !now->n) { puts("{\"kind\":\"empty\"}"); return; }
     if (has(now, MARK) || has(now, BACK)) { puts("{\"kind\":\"own\"}"); return; }
+    // Not read, or it would look as if an app had taken it
+    if (has(now, KEPT)) { puts("{\"kind\":\"kept\"}"); return; }
     if (has(now, HINT)) {
         h = take(now, now->mime[has(now, HINT) - 1], 4096, &n);
         int secret = !h || strncmp(h, "public", 6);     // When in doubt it is a secret
@@ -254,6 +272,15 @@ static void look(const char *folder, int pictures) {
     free(t);
 }
 
+// Lets Wayland say something, for at most so many ms
+static void turn(long left) {
+    while (wl_display_prepare_read(screen)) wl_display_dispatch_pending(screen);
+    wl_display_flush(screen);
+    struct pollfd f = {wl_display_get_fd(screen), POLLIN, 0};
+    if (poll(&f, 1, left) > 0) wl_display_read_events(screen); else wl_display_cancel_read(screen);
+    if (wl_display_dispatch_pending(screen) < 0) exit(1);
+}
+
 int main(int argc, char **argv) {
     const char *what = argc > 1 ? argv[1] : "";
     signal(SIGPIPE, SIG_IGN);
@@ -289,24 +316,24 @@ int main(int argc, char **argv) {
             char *p = paths(t, n, &k);
             put_text(p, k);
         } else put_text(t, n);
+        put(KEPT, "", 0);
     } else if ((!strcmp(what, "say") || !strcmp(what, "lend")) && argc == 3) put_text(argv[2], strlen(argv[2]));
     else { fprintf(stderr, "slosh-clip watch|set|say|lend\n"); return 1; }
     if (!start()) return 2;
     if (strcmp(what, "lend")) {
         gone = 1;
         give(1);
-        stay();
+        stay(!strcmp(what, "set"));
+        for (long end = ms() + 3000; told >= 0;) {
+            long left = end - ms();
+            if (left <= 0) { if (!reads) report("unread\n"); enough(); break; }
+            turn(left);
+        }
         while (wl_display_dispatch(screen) >= 0) {}
         return 0;
     }
     // An earlier one is still lent: what was there before it comes back first
-    for (long end = ms() + 6000, left; has(now, MARK) && (left = end - ms()) > 0;) {
-        while (wl_display_prepare_read(screen)) wl_display_dispatch_pending(screen);
-        wl_display_flush(screen);
-        struct pollfd f = {wl_display_get_fd(screen), POLLIN, 0};
-        if (poll(&f, 1, left) > 0) wl_display_read_events(screen); else wl_display_cancel_read(screen);
-        if (wl_display_dispatch_pending(screen) < 0) return 1;
-    }
+    for (long end = ms() + 4000, left; has(now, MARK) && (left = end - ms()) > 0;) turn(left);
     // Everything the old owner offers, except the same picture in many formats
     struct item old[MIMES + 8];
     int olds = 0;
@@ -321,20 +348,25 @@ int main(int argc, char **argv) {
     put(MARK, "", 0);
     gone = 1;
     struct wl_proxy *lent = give(1);
-    stay();
+    stay(1);
     // Until it was read and nobody asks any more
     long from = ms(), last = 0;
     int seen = 0;
     for (;;) {
         if (reads != seen) { seen = reads; last = ms(); }
-        long left = seen ? last + 350 - ms() : from + 5000 - ms();
+        long left = seen ? last + 350 - ms() : from + 3000 - ms();
         if (left <= 0) break;
-        while (wl_display_prepare_read(screen)) wl_display_dispatch_pending(screen);
-        wl_display_flush(screen);
-        struct pollfd f = {wl_display_get_fd(screen), POLLIN, 0};
-        if (poll(&f, 1, left) > 0) wl_display_read_events(screen); else wl_display_cancel_read(screen);
-        if (wl_display_dispatch_pending(screen) < 0) return 1;
+        turn(left);
     }
+    if (!seen) {                                        // Nobody took it, so it is yours to paste
+        gone = 2;
+        count--;                                        // Without the mark
+        give(2);
+        report("unread\n"); enough();
+        while (wl_display_dispatch(screen) >= 0) {}
+        return 0;
+    }
+    enough();
     gone = 2;                                           // Losing it to ourselves is fine
     if (!olds) { DROP(lent); wl_display_roundtrip(screen); return 0; }
     memcpy(items, old, sizeof old);

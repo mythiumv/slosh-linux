@@ -101,13 +101,13 @@ Sheet {
             readonly property var found: {
                 if (!Emoji.list.length) return [];
                 if (query.trim()) return Emoji.find(query.trim());
-                if (recents) return past;
+                if (recents) return past.length ? past.concat(Emoji.list) : [];      // All others follow, so the arrows always lead on
                 const g = root.groups[root.group][0];
                 return Emoji.list.filter(e => e[2] === g);
             }
             readonly property alias index: grid.currentIndex
             readonly property string now: found[index] ? textOf(found[index]) : ""
-            function textOf(e) { return recents && e[5] ? e[5] : Emoji.shown(e); }
+            function textOf(e) { return e[5] ? e[5] : Emoji.shown(e); }
             function remember() { past = Emoji.recent.map(t => { const e = Emoji.entry(t); return e ? e.concat(t) : null; }).filter(e => e).slice(0, Config.v.emojiRecent); }
             function start(again) {
                 toned = null;
@@ -166,7 +166,8 @@ Sheet {
                 else if (e.key === Qt.Key_Backtab) face.turn(-1);
                 else if (enter) root.give(face.now);
                 else if (e.key === Qt.Key_Menu || ctrl && e.key === Qt.Key_T) face.askTone(grid.currentIndex);
-                else if (e.key === Qt.Key_Delete && face.recents && face.now) { const i = grid.currentIndex; Emoji.forget(face.now); face.remember(); go(i); }
+                else if (e.key === Qt.Key_Delete && face.recents && grid.currentIndex < face.past.length) { const i = grid.currentIndex; Emoji.forget(face.now); face.remember(); go(i); }
+                else if (ctrl && e.key === Qt.Key_C && face.now && !field.selectedText) { Emoji.used(face.now); Paste.keep(face.now); Ui.sheet = ""; }
                 else if (!write) return false;
                 else if (e.key === Qt.Key_Backspace) field.text = ctrl ? "" : field.text.slice(0, -1);
                 else if (!ctrl && e.text >= " " && e.text !== "\x7f") field.text += e.text;

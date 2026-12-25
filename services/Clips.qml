@@ -34,6 +34,7 @@ Singleton {
         // An app takes what it copied along when it closes, so it is put back. Not after
         // a secret, and not when nothing was copied since the last time.
         if (e.kind === "empty") { if (kept.length && (before === "" || before === "entry")) refill.restart(); else last = before; return; }
+        if (e.kind === "kept") last = "entry";
         if (!e.id) return;
         last = "entry";
         const old = kept.find(k => k.id === e.id);
@@ -60,7 +61,9 @@ Singleton {
         if (!e) return;
         Ui.sheet = "";
         if (!plasma && !Paste.built) { if (e.kind === "text") Quickshell.clipboardText = e.text; Paste.press(); return; }
-        copying.command = plasma ? klipper(["setClipboardContents", "s", e.text]) : setter(e);
+        // The watcher does not look at our own, so it goes to the top here
+        if (!plasma) { change([Object.assign({}, e, { at: Date.now() })].concat(kept.filter(k => k.id !== e.id))); Paste.kept(setter(e).slice(1)); return; }
+        copying.command = klipper(["setClipboardContents", "s", e.text]);
         copying.running = true;
     }
     Process { id: copying; onExited: code => { if (!code) Paste.press(); } }

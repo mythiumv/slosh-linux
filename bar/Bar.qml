@@ -172,6 +172,8 @@ PanelWindow {
     property bool homeIsStart: true
     property var flight: null
 
+    // Opened by keys alone and not part of anything on the bar, so the blob stays where it is
+    readonly property bool floating: Ui.sheet === "clipboard" || Ui.sheet === "emoji"
     readonly property var sheetPlaces: ({ telemetry: "stats", launcher: "start", search: "search", tray: "tray", quick: "quick", clipboard: "quick", emoji: "quick" })
     // A panel opened by a command comes out of its place on the bar too
     function anchorSheet() {
@@ -181,7 +183,7 @@ PanelWindow {
     }
     function home() {
         const start = targets.find(t => t.place === "start");
-        if (Ui.sheet && Ui.screen === screen) {         // Stays where the open panel belongs
+        if (Ui.sheet && !floating && Ui.screen === screen) {         // Stays where the open panel belongs
             const from = targets.includes(Ui.from) ? Ui.from : targets.find(t => t.place === sheetPlaces[Ui.sheet]);
             const r = from?.blobbed ? rangeOf(from) : null;
             if (r) return r;
@@ -197,7 +199,8 @@ PanelWindow {
             }
             // Focus is briefly nowhere while switching apps; don't dart to Start
             if (!homeIsStart && lastHome.target && rangeOf(lastHome.target)) {
-                if (!homeTimer.running) homeTimer.start();
+                // Such a popup takes the keyboard, not the app's place
+                if (floating) homeTimer.stop(); else if (!homeTimer.running) homeTimer.start();
                 return rangeOf(lastHome.target);
             }
         }

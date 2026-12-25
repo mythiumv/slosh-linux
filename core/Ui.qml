@@ -8,6 +8,7 @@ Singleton {
     property string sheet: ""       // "", launcher, telemetry or menu
     property bool settings: false
     property string page: "look"
+    property string tab: "sound"    // Of Audio Lab
     property string wanted: ""      // The setting a search led to
     property var screen: null
     property real along: 0          // Middle of the place it opened from
@@ -41,6 +42,7 @@ Singleton {
     function reopen() { Qt.callLater(() => { settings = false; Qt.callLater(() => settings = true); }); }
     function openSettings(where, key) {
         if (Schema.name(where)) page = where;
+        if (key && page === "lab") tab = Schema.tabs.find(t => t[2].includes(Schema.byKey[key]?.group))?.[0] ?? tab;
         wanted = "";
         wanted = key ?? "";
         settings = true;

@@ -76,8 +76,8 @@ Singleton {
     // for sliders value (0 to 1), text, slide, press (its icon), more
     readonly property var items: {
         const all = {
-            volume: { slider: true, name: "Volume", icon: Audio.icon, there: true, usable: Audio.ready, off: Audio.muted, value: Audio.volume * 100 / Config.v.volumeMax, text: percent(Audio.volume),
-                slide: v => Audio.set(v * Config.v.volumeMax / 100), press: () => Audio.mute(), more: () => page("kcm_pulseaudio"), list: Audio.sinks.length > 1 || Config.v.quickMixer && Audio.apps.length > 0 },
+            volume: { slider: true, name: "Volume", icon: Audio.icon, there: true, usable: Audio.ready, off: Audio.muted, value: Audio.volume / Audio.top, text: percent(Audio.volume),
+                slide: v => Audio.set(v * Audio.top), press: () => Audio.mute(), more: () => page("kcm_pulseaudio"), list: Audio.sinks.length > 1 || Config.v.quickMixer && Audio.apps.length > 0 },
             microphone: { slider: true, name: "Microphone", icon: Audio.micMuted ? "microphone-sensitivity-muted-symbolic" : "audio-input-microphone-symbolic", there: Audio.micReady, usable: Audio.micReady, off: Audio.micMuted, value: Audio.mic / Audio.micTop, text: percent(Audio.mic),
                 slide: v => Audio.setMic(v * Audio.micTop), press: () => Audio.muteMic(), more: () => page("kcm_pulseaudio") },
             brightness: { slider: true, name: "Brightness", icon: "high-brightness-symbolic", there: screens.length > 0, usable: true, value: brightness, text: percent(brightness),

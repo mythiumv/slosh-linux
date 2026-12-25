@@ -1,7 +1,7 @@
 """Audio Lab on a sound server of its own, where nothing can be heard. Only through nested.sh:
-tests/nested.sh 1 "python3 $PWD/tests/lab.py eq|voice|own|share|page|bands"
+tests/nested.sh 1 "python3 $PWD/tests/lab.py eq|tone|presets|boost|most|pitch|distort|moods|phones|apps|voice|own|share|page|bands"
 """
-import json, math, os, re, signal, struct, subprocess, sys, time, wave
+import array, json, math, os, re, signal, struct, subprocess, sys, time, wave
 HERE = os.path.dirname(os.path.abspath(__file__)); R = os.environ["XDG_RUNTIME_DIR"]
 if "slosh-nested" not in R: sys.exit("Run this through nested.sh, or it would touch your own sound.")
 os.environ.update(PIPEWIRE_RUNTIME_DIR=R, PIPEWIRE_REMOTE="pipewire-0", PULSE_RUNTIME_PATH=R + "/pulse", XDG_STATE_HOME=R + "/state"); os.environ.pop("PULSE_SERVER", None)
@@ -29,6 +29,16 @@ def levels(list, target=None, sink=False):
         for x in d: a, b = x + k * a - b, a
         out[hz] = 2 * math.sqrt(max(a * a + b * b - k * a * b, 0)) / max(len(d), 1)
     return out
+def record(target="real_a", seconds=1.0, settle=.5):
+    """Both channels as they leave, unclipped"""
+    f = R + "/r.raw"; p = bg("pw-record", "--raw", "--format", "f32", "--rate", "48000", "--channels", "2", "-P", "{ node.name=recorder node.autoconnect=false }", f); time.sleep(.4)
+    [sh("pw-link", f"{target}:monitor_{c}", f"recorder:input_{c}") for c in ("FL", "FR")]
+    time.sleep(seconds + settle); p.send_signal(signal.SIGINT); p.wait(); d = array.array("f", open(f, "rb").read()[:os.path.getsize(f) // 8 * 8]); n = int(48000 * seconds) * 2; return d[-n:][::2], d[-n:][1::2]
+def size(x, hz):
+    k = 2 * math.cos(2 * math.pi * hz / 48000); a = b = 0
+    for v in x: a, b = v + k * a - b, a
+    return 2 * math.sqrt(max(a * a + b * b - k * a * b, 0)) / max(len(x), 1)
+def rms(x): return math.sqrt(sum(v * v for v in x) / max(len(x), 1))
 def db(a, b): return round(20 * math.log10(max(a, .01) / max(b, .01)), 2)
 def graph():
     d = json.loads(sh("pw-dump")); n = {o["id"]: o["info"]["props"].get("node.name") for o in d if o["type"].endswith(":Node")}
@@ -59,7 +69,7 @@ before = defaults(); ok("it finds the tools, and starts with everything off", ac
 if PART == "eq":
     tones("song", BANDS, 1500); song = play("song"); time.sleep(1); plain = levels(BANDS, "real_a", True); clean = graph()
     ok("the test tone arrives", all(near(db(plain[b], 1500), 0) for b in BANDS), plain)
-    want = [6, 0, -6, 0, 0, 9, 0, 0, -9, 0]; put("eqSafe", False); put("eqGains", ",".join(map(str, want))); put("eqOn", True, 2)
+    want = [6, 0, -6, 0, 0, 9, 0, 0, -9, 0]; put("eqGains", ",".join(map(str, want))); put("eqOn", True, 2)
     # What the bands should add up to, from Slosh's own curve, against what comes out
     def curve(gains, q, freqs=BANDS):
         def one(f, c, q, g):
@@ -73,15 +83,80 @@ if PART == "eq":
     ok("apps go through it, and the devices stay", ("song", "slosh_eq") in graph() and ("slosh_eq_out", "real_a") in graph() and defaults() == before, (graph(), defaults()))
     kids = children(); put("eqWidth", 4); h = heard(); ok("width works", same(h, curve(want, 4)), h)
     put("eqLevel", -6); h = heard(); c = curve(want, 4); ok("loudness works", same(h, {k: c[k] - 6 for k in c}), h); put("eqLevel", 0); put("eqWidth", 1.41)
-    put("eqSafe", True); h = heard(); c = curve(want, 1.41); d = [h[k] - c[k] for k in BANDS]; ok("safe turns it all down by the loudest point", near(max(d), min(d), .7) and -10.5 < d[0] < -8.5, (h, d))
     act("band", "5 0"); act("band", "0 0"); time.sleep(.4); h = heard(); c = curve([0, 0, -6, 0, 0, 0, 0, 0, -9, 0], 1.41); ok("one band moves alone", same(h, c), (h, c))
-    act("use", "Bass"); a = act("save", "My bass=;"); act("use", "Flat"); f = act("")["preset"]; act("use", "My bass"); r = act(""); ok("presets can be saved and used", a == "My bass" and f == "Flat" and r["preset"] == "My bass" and r["gains"][:4] == [6, 5, 4, 2], (a, f, r)); act("forget", "My bass"); ok("and deleted", act("")["own"] == [])
+    act("use", "Bass"); a = act("save", "My bass=;"); act("use", "Flat"); f = act("")["preset"]; act("use", "My bass"); r = act(""); ok("presets can be saved and used", a == "My bass" and f == "Flat" and r["preset"] == "My bass" and r["gains"][:4] == [4, 7, 6, 2], (a, f, r)); act("forget", "My bass"); ok("and deleted", act("")["own"] == [])
     ok("none of that started it over", children() == kids, (kids, children()))
     put("eqFreqs", "60, 1000, 12000", 2); act("use", "Treble"); r = act(""); ok("presets fit other bands", r["gains"] == [0, 1, 5.5] and r["preset"] == "Treble", r)
-    put("eqSafe", False); put("eqGains", "0,12,0", 1); h = heard(); ok("and those bands work", near(h[1000], 12, .5) and near(h[62], 0, .5), h)
+    put("eqGains", "0,12,0", 1); h = heard(); ok("and those bands work", near(h[1000], 12, .5) and near(h[62], 0, .5), h)
     sh("wpctl", "set-default", str(node("real_b"))); time.sleep(1); g = graph(); ok("it follows to another output", ("slosh_eq_out", "real_b") in g and ("song", "slosh_eq") in g, g); sh("wpctl", "set-default", str(node("real_a"))); time.sleep(.6)
     ok("Slosh hides it from the outputs", sorted(act("")["sinks"]) == ["real_a", "real_b"], act("")["sinks"])
-    put("eqOn", False, 1.2); g = graph(); ok("off is exactly as before", g == clean and not children(), (g, clean, children())); song.kill()
+    put("eqOn", False, 5.5); g = graph(); ok("off is exactly as before", g == clean and not children(), (g, clean, children())); song.kill()
+
+TONES = [31, 62, 100, 150, 250, 500, 1000, 2600, 5000, 8000, 12000]
+def heard(plain, list=TONES): x = record()[0]; return {hz: round(20 * math.log10(max(size(x, hz), 1e-7) / plain[hz]), 1) for hz in list}
+if PART == "tone":
+    tones("song", TONES, 900); song = play("song"); time.sleep(1); x = record()[0]; plain = {hz: size(x, hz) for hz in TONES}; clean = graph(); base = rms(x)
+    ok("the test tones arrive", all(near(20 * math.log10(plain[hz] / (900 / 32768)), 0, .2) for hz in TONES), plain)
+    put("eqOn", True, 0); put("bass", 100, 2.5); kids = children(); h = heard(plain); ok("Bass lifts the lows and leaves the rest", 8.5 < h[31] < 10.5 and h[62] > 7.5 and all(abs(h[k]) < .6 for k in (1000, 2600, 8000)), h)
+    put("bass", -100); h = heard(plain); ok("and lowers them", h[62] < -7.5 and abs(h[1000]) < .6, h); put("bass", 0)
+    put("vocals", 100); h = heard(plain); ok("Vocals lifts the voice", 9 < h[2600] < 10.5 and h[62] < .6, h); put("vocals", 0)
+    put("treble", 100); h = heard(plain); ok("Treble lifts the highs", h[12000] > 8.5 and abs(h[250]) < .6, h); put("treble", 0)
+    put("bassBoost", 100); h = heard(plain); ok("Bass Boost is a boost", h[62] > 8 and h[100] > 5 and all(-.3 < h[k] < .6 for k in (1000, 2600, 8000)), h); put("bassBoost", 0)
+    put("bass", 100); put("strength", 0); h = heard(plain); ok("Strength 0 is none", all(abs(x) < .3 for x in h.values()), h); put("strength", -100); h = heard(plain); ok("below 0 turns it around", h[62] < -7.5, h); put("strength", 100)
+    act("sliderBoost", "bass"); put("bass", 400); h = heard(plain); ok("a boosted slider goes to 400%", h[31] > 18, h)
+    act("sliderBoost", "bass"); time.sleep(.3); ok("without Boost it is back in its range", call("slosh", "get", "bass") == "150", call("slosh", "get", "bass")); put("bass", 400); h = heard(plain); ok("and cannot be heard beyond it", h[31] < 14, h); put("bass", 0)
+    ok("none of that started it over", children() == kids, (kids, children()))
+    put("treble", 100); act("plain", "1"); time.sleep(.5); h = heard(plain); ok("comparing lets the plain sound through", all(abs(x) < .2 for x in h.values()) and children() == kids, h); act("plain", "0"); time.sleep(.3); h = heard(plain); ok("and back", h[12000] > 8, h)
+    a = act("saveLab", "Bright"); put("treble", 0); put("bass", 50); act("useLab", "Bright"); time.sleep(.3); r = act(""); ok("a preset for the whole page", a == "Bright" and r["lab"] == "Bright" and call("slosh", "get", "bass") == "0" and call("slosh", "get", "treble") == "100", r["lab"]); act("forgetLab", "Bright"); ok("and it can be deleted", act("")["labs"] == [])
+    put("eqOn", False, 0); put("treble", 0, 5.5); x = record()[0]; h = {hz: 20 * math.log10(size(x, hz) / plain[hz]) for hz in TONES}; ok("all off is the sound without Slosh", graph() == clean and not children() and all(abs(d) < .02 for d in h.values()) and near(rms(x), base, 1e-4), (graph(), h)); song.kill()
+
+if PART == "presets":
+    T = list(range(60, 151, 10)) + [250, 1000, 3000, 8000]; tones("song", T, 700); song = play("song"); time.sleep(1); x = record()[0]; plain = {hz: size(x, hz) for hz in T}; put("eqOn", True, 2.5); got = {}
+    for name in ("Bass", "Deep bass", "Punchy bass", "Warm bass", "Hip-hop"):
+        act("use", name); time.sleep(.3); h = got[name] = heard(plain, T); least = min(h[hz] for hz in T if hz <= 150) - h[1000]
+        ok(f"{name}: 60 to 150 Hz up by {least:.1f} dB or more against 1 kHz", least >= 5, h); ok("  and the rest is not quieter", min(h[250], h[1000], h[3000], h[8000]) > -.3, h)
+    act("use", "Podcast"); time.sleep(.3); h = heard(plain, T); ok("Podcast takes the rumble away", h[60] < -5 and h[3000] > 2, h); song.kill()
+
+if PART == "boost":
+    tones("song", [60, 440, 1000, 5000], 2500); song = play("song"); time.sleep(1)
+    act("volume", ".5"); time.sleep(.4); before_ = act("")["volume"]; quiet = rms(record()[0]); act("boost", "1"); time.sleep(2.5); r = act(""); now = rms(record()[0])
+    ok("Sound Boost starts at the loudness you had", near(r["volume"], .5, .01) and near(20 * math.log10(now / quiet), 0, .3), (before_, r["volume"], quiet, now))
+    act("volume", "1"); time.sleep(.5); one = record()[0]; act("volume", "2"); time.sleep(.5); two = record()[0]; r = act(""); ok("200% is louder", near(r["device"], 1, .01) and near(r["volume"], 2, .01) and rms(two) > rms(one) * 1.3, (r["device"], r["volume"], rms(one), rms(two)))
+    act("volume", "4"); time.sleep(.5); l, r_ = record(); ok("and 400% stays under full scale", max(max(map(abs, l)), max(map(abs, r_))) <= 1 and rms(l) > rms(two), max(map(abs, l)))
+    sh("wpctl", "set-volume", str(node("real_a")), "0.6"); time.sleep(.8); r = act(""); ok("turned down elsewhere, it is what it says", near(r["volume"], .6, .01), r["volume"])
+    act("volume", "2"); time.sleep(.3); act("boost", "0"); time.sleep(5.5); r = act(""); ok("off is 100% at most", near(r["volume"], 1, .01) and not children(), r["volume"])
+    put("volumeMax", 150); act("volume", "1.4"); time.sleep(.5); a = rms(record()[0]); act("boost", "1"); time.sleep(2.5); r = act(""); b = max(map(abs, record()[0])); ok("from a device above 100% it takes the loudness over", near(r["device"], 1, .01) and r["volume"] > 2.5 and b <= 1, (a, r["volume"], b)); song.kill()
+
+if PART == "most":      # Everything at its most
+    tones("song", [60, 440, 1000, 5000], 7500); song = play("song"); time.sleep(1)
+    act("volume", "1"); time.sleep(.3); put("eqOn", True, 0); put("eqGains", ",".join(["12"] * 10), 0)
+    for k in ("bassBoost", "bass", "vocals", "treble", "strength", "distortion", "reverb"): act("sliderBoost", k); put(k, 400, 0)
+    put("room", 80, 0)
+    act("boost", "1"); time.sleep(3); act("volume", "4"); time.sleep(1); l, r_ = record(seconds=3); peak = max(max(map(abs, l)), max(map(abs, r_))); ok("everything at 400% never goes over full scale", .5 < peak <= 1, peak)
+    put("pitch", 5, 3); act("volume", "4"); l, r_ = record(seconds=3); peak = max(max(map(abs, l)), max(map(abs, r_))); ok("with pitch too", .3 < peak <= 1, peak); ok("and the filter is still running", act("")["problem"] == "" and act("")["running"][0], act("")["problem"]); song.kill()
+
+if PART in ("pitch", "distort"): tones("song", [440], 5000); song = play("song"); time.sleep(1); x = record()[0]; plain = size(x, 440)
+if PART == "pitch":
+    def loudest(x, near_): return max(range(int(near_ * .9), int(near_ * 1.1) + 1), key=lambda hz: size(x[:24000], hz))
+    for semi in (12, -12, 5, -3.5, .5):
+        put("pitch", semi, 2.2 if semi == 12 else .8); want = 440 * 2 ** (semi / 12); x = record()[0]; got = loudest(x, want); ok(f"pitch {semi:+}: {want:.0f} Hz", near(got, want, max(2, want * .006)) and size(x, 440) < plain / 3 if abs(semi) > 1 else near(got, want, 3), (got, want))
+    act("sliderBoost", "pitch"); put("pitch", 24, .8); x = record()[0]; ok("boosted to two octaves", near(loudest(x, 1760), 1760, 8), loudest(x, 1760)); act("sliderBoost", "pitch"); time.sleep(.2); ok("and back to one", call("slosh", "get", "pitch") == "12")
+    kids = children(); put("pitch", 0, .5); put("pitch", 2, .5); ok("a slider going past 0 starts nothing over", children() == kids, (kids, children())); put("pitch", 0, 5.5); ok("at 0 it is not there at all", not children(), children()); song.kill()
+if PART == "distort":
+    def harm(x): return math.sqrt(sum(size(x, 440 * k) ** 2 for k in range(2, 12))) / size(x, 440)
+    out = []
+    for p in (0, 10, 50, 100): put("distortion", p, 2 if p == 10 else .6); x = record()[0]; out.append((round(harm(x), 3), round(20 * math.log10(rms(x) / (plain / 2 ** .5)), 1)))
+    act("sliderBoost", "distortion"); put("distortion", 400, .6); x = record()[0]; out.append((round(harm(x), 3), round(20 * math.log10(rms(x) / (plain / 2 ** .5)), 1))); print("     distortion at 0, 10, 50, 100, 400: overtones and loudness in dB", out)
+    ok("distortion grows from warm to heavy", all(a[0] < b[0] for a, b in zip(out, out[1:-1])) and out[1][0] < .25 < out[3][0] and all(abs(o[1]) < 9 for o in out), out); act("sliderBoost", "distortion"); put("distortion", 0, 3)
+    put("reverb", 60, 2.5); song.kill(); time.sleep(.05); l, r_ = record(seconds=.8, settle=0); ok("reverb rings on, wide", rms(l) > 1e-4 and rms([a - b for a, b in zip(l, r_)]) > rms(l) * .2, (rms(l), rms(r_))); put("reverb", 0, 1)
+if PART == "moods":
+    tones("song", [100, 440, 1000, 6000], 3000); song = play("song"); time.sleep(1); T = [100, 440, 1000, 6000]; x = record()[0]; plain = {hz: size(x, hz) for hz in T}
+    FX = ("slowed style", "nightcore style", "8D", "vinyl", "radio", "concert hall", "next room", "underwater"); half = sys.argv[2] if len(sys.argv) > 2 else ""
+    for fx in FX[:4] if half == "1" else FX[4:] if half == "2" else FX:
+        put("outFx", fx, 2.2); l, r_ = record(seconds=1); h = {hz: round(20 * math.log10(max(size(l, hz), 1e-7) / plain[hz]), 1) for hz in T}; peak = max(max(map(abs, l)), max(map(abs, r_))); print(f"     {fx:16} {h}  loudness {20 * math.log10(max(rms(l), 1e-7) / rms(x)):.1f} dB, right {20 * math.log10(max(rms(r_), 1e-7) / rms(x)):.1f} dB")
+        good = {"slowed style": size(l, 841) > plain[1000] / 4, "nightcore style": size(l, 1260) > plain[1000] / 4, "8D": abs(rms(l) - rms(r_)) > .02 * rms(l), "vinyl": h[6000] < h[1000], "radio": h[100] < -15 and h[1000] > -3, "concert hall": rms(l) > 0, "next room": h[6000] < -30 and h[100] > 0, "underwater": h[6000] < -30}[fx]
+        ok(f"{fx} is heard", good and peak <= 1 and act("")["problem"] == "" and rms(l) > rms(x) * .15, (h, peak, act("")["problem"]))
+    put("outFx", "none", 5.5); ok("and none is nothing", not children(), children()); song.kill()
 
 if PART == "voice":
     T = [100, 300, 1000, 3000, 5000]; v = speak([100, 1000, 5000]); more = [50, 960, 1040]
@@ -160,7 +235,7 @@ if PART == "page":
     s = t["spots"]["volume"]; mouse(f"m {s[0] + s[2] / 2 - 21} {s[1]} w 80 d 272 w 40 u 272 w 1100"); u = json.loads(call("probe", "tiles")); shot("lab-mixer"); ok("the arrow shows the outputs and the apps", near(u["spots"]["volume"][3], 42 + 2 * 32 + 6 + 48, 2), (s, u["spots"]["volume"]))
     x, y = u["spots"]["volume"][0], u["spots"]["volume"][1] + u["spots"]["volume"][3] / 2 - 27; mouse(f"m {x} {y} w 80 d 272 w 40 u 272 w 600"); a = act("")["apps"]; ok("an app's slider works", len(a) == 1 and .3 < a[0][2] < .7, a)
     call("slosh", "close"); time.sleep(.4); call("slosh", "quick"); time.sleep(1); t = json.loads(call("probe", "tiles")); press("equalizer", 273); ok("a right click opens the page", call("probe", "page") == "lab" and st()["sheet"] == "", call("probe", "page"))
-    put("eqOn", False); put("micFx", "none"); call("slosh", "close"); time.sleep(1.5); nothing_left("closed and off, nothing runs")
+    put("eqOn", False); put("micFx", "none"); call("slosh", "close"); time.sleep(5.5); nothing_left("closed and off, nothing runs")
     ok("and no apps are followed", act("")["apps"] == [], act("")["apps"])
     server[1].kill(); server[0].kill(); time.sleep(.5); put("eqOn", True, 6); ok("without PipeWire it gives up and says so", act("")["problem"] != "" and act("")["running"][0] is False, act(""))
 print("     ", [l.strip()[:200] for l in open(S + "/mouse.txt") if re.search("pipewire", l, re.I)][:4])

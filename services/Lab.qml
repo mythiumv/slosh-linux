@@ -5,6 +5,7 @@ import Quickshell.Io
 import Quickshell.Services.Pipewire
 import qs.core
 import "../core/lab.js" as L
+import "../core/schema.js" as Schema
 
 // Audio Lab: an equalizer in front of the output, and effects and app sound on
 // the microphone. Nothing runs while it is all off.
@@ -22,7 +23,35 @@ Singleton {
     readonly property var gains: L.gains(v.eqGains, freqs)
     readonly property var own: L.saved(v.eqSaved)
     readonly property string preset: L.nameOf(gains, freqs, own)
-    readonly property var eqGraph: L.eqGraph(freqs, gains, v.eqWidth, v.eqSafe, v.eqLevel)
+    // All there is between the apps and the output
+    property bool plain: false      // To compare: lets the sound pass by all of it
+    readonly property var plan: L.plan(v, Schema.byKey, freqs, gains, Headphones.profile, plain)
+    readonly property bool active: plan.active
+    onActiveChanged: if (!active) plain = false
+    // What is turned down to nothing leaves the filter a moment later, as taking it
+    // out starts the filter over, and a slider may only be on its way past 0
+    property var stay: ({})
+    readonly property string parts: JSON.stringify({ any: active, distortion: plan.distortion > 0, pitch: plan.pitch !== 0, reverb: plan.reverb > 0 })
+    onPartsChanged: { const now = JSON.parse(parts); for (const k in stay) now[k] = now[k] || stay[k]; stay = now; leave.restart(); }
+    Timer { id: leave; interval: 4000; onTriggered: root.stay = JSON.parse(root.parts) }
+    readonly property var outGraph: active || stay.any ? L.outGraph(Object.assign({ stay: stay }, plan)) : null
+    function toggleBoost(key) {
+        const list = v.labBoosts.split(",").filter(k => k), on = list.includes(key), spec = Schema.byKey[key];
+        const next = (on ? list.filter(k => k !== key) : list.concat([key])).join(",");
+        Config.assign({ labBoosts: next, [key]: L.held(spec, Object.assign({}, v, { labBoosts: next })) });
+    }
+    readonly property var labs: L.savedLabs(v.labSaved)
+    readonly property string lab: Object.keys(labs).find(n => L.whole.every(k => JSON.stringify(labs[n][k] ?? Schema.byKey[k].def) === JSON.stringify(v[k]))) ?? ""
+    function saveLab(name) {
+        name = L.cleanName(name);
+        const all = {};
+        for (const k of L.whole) if (v[k] !== Schema.byKey[k].def) all[k] = v[k];
+        if (name) Config.set("labSaved", JSON.stringify(Object.assign({}, labs, { [name]: all })));
+        return name;
+    }
+    function useLab(name) { const p = labs[name], all = {}; if (!p) return; for (const k of L.whole) all[k] = p[k] ?? Schema.byKey[k].def; Config.assign(all); }
+    function forgetLab(name) { const all = Object.assign({}, labs); delete all[name]; Config.set("labSaved", Object.keys(all).length ? JSON.stringify(all) : ""); }
+    function resetLab() { const all = {}; for (const k of L.whole) all[k] = Schema.byKey[k].def; Config.assign(all); }
     function setGains(list) { Config.set("eqGains", list.map(g => Math.round(Math.max(-v.eqRange, Math.min(v.eqRange, g)) * 2) / 2).join(",")); }
     function setBand(index, db) { const g = gains.slice(); g[index] = db; setGains(g); }
     function use(name) { const p = own[name] ?? L.presets[name]; if (p) Config.set("eqGains", L.fit(p, freqs).join(",")); }
@@ -89,10 +118,10 @@ Singleton {
         // A new one may have been made from values that have changed since
         onNodeChanged: { sent = ""; if (node) soon.restart(); }
     }
-    readonly property bool any: there && (v.eqOn || micOn)
+    readonly property bool any: there && (active || micOn)
     function node(name) { return any ? Pipewire.nodes.values.find(n => n.name === name) ?? null : null; }
 
-    Child { id: eq; file: "eq"; shape: root.there && root.v.eqOn ? L.shape(root.eqGraph) : ""; make: () => L.eqConfig(root.eqGraph) }
+    Child { id: eq; file: "eq"; shape: root.there && root.outGraph ? L.shape(root.outGraph) : ""; make: () => L.outConfig(root.outGraph) }
     Child {
         id: mic
         file: "mic"
@@ -104,7 +133,7 @@ Singleton {
         shape: root.there && root.hearing && root.paged ? "on" : ""
         make: () => ["setpriv", "--pdeathsig", "TERM", "pw-loopback", "--capture-props", "{ node.name = slosh_hear_in }", "--playback-props", "{ node.name = slosh_hear_out }"]
     }
-    Setter { node: root.node("slosh_eq"); params: root.v.eqOn ? L.params(root.eqGraph) : "" }
+    Setter { node: root.node("slosh_eq"); params: root.outGraph ? L.params(root.outGraph) : "" }
     Setter { node: root.node("slosh_fx_in"); params: root.micOn ? L.params(root.voiceGraph) : "" }
     Setter { node: root.v.shareOn ? root.node("slosh_share_in") : null; params: L.params(root.shareGraph) }
 
@@ -130,8 +159,21 @@ Singleton {
         case "hear": hearing = value === "1"; break;
         case "app": { const [key, part] = value.split(" "), a = Audio.apps.find(a => a.key === key); if (!a) return null; if (part === "mute") Audio.muteApp(a); else Audio.setApp(a, +part); break; }
         case "mic": Audio.setMic(+value); break;
+        case "plain": plain = value === "1"; break;
+        case "boost": Audio.boost(value === "1"); break;
+        case "volume": Audio.set(+value); break;
+        case "sliderBoost": toggleBoost(value); break;
+        case "saveLab": return saveLab(value);
+        case "useLab": useLab(value); break;
+        case "forgetLab": forgetLab(value); break;
+        case "route": { const [key, name] = value.split(" "), a = Audio.apps.find(a => a.key === key); if (a) Audio.route(a, name ?? ""); break; }
+        case "tab": Ui.tab = value; break;
+        case "phones": Headphones.words = value; break;
+        case "phone": Headphones.pick(Headphones.found[+value]); break;
+        case "import": Headphones.take(value); break;
+        case "link": Headphones.link(value === "1"); break;
         }
         return { gains: gains, freqs: freqs, preset: preset, own: Object.keys(own), problem: problem, there: there, mic: Audio.mic, sinks: Audio.sinks.map(s => s.name),
-            apps: Audio.apps.map(a => [a.key, a.name, Audio.appVolume(a), Audio.appMuted(a)]), running: [eq.running, mic.running, hear.running], pre: eqGraph.nodes[0].control.Mult };
+            apps: Audio.apps.map(a => [a.key, a.name, Audio.appVolume(a), Audio.appMuted(a)]), running: [eq.running, mic.running, hear.running], plan: plan, plain: plain, labs: Object.keys(labs), lab: lab, volume: Audio.volume, device: Audio.device, headphones: Headphones.look(), routes: Devices.apps };
     }
 }

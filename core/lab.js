@@ -2,7 +2,7 @@
 // PipeWire filters for Audio Lab, run as `pipewire -c` (services/Lab.qml).
 // They are WirePlumber "smart filters": it puts them between apps and whatever
 // device is in use, so the default output and microphone never change.
-//   eq   apps -> slosh_eq -> the output
+//   eq   apps -> slosh_eq -> the output, with everything the page does to what you hear
 //   mic  the microphone -> slosh_fx -> slosh_mix -> apps that listen
 //   share  the apps you pick -> slosh_share -> slosh_mix (linked by scripts/share.py)
 
@@ -46,16 +46,28 @@ function gain(db) { return Math.pow(10, db / 20); }
 const plain = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
 const presets = {
     "Flat": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-    "Bass": [6, 5, 4, 2, 0, 0, 0, 0, 0, 0],
+    "Bass": [4, 7, 6, 2, 0, 0, 0, 0, 0, 0],
+    "Deep bass": [9, 9, 5, 0, 0, 0, 0, 0, 0, 0],
+    "Punchy bass": [0, 5, 8, 1, 0, 0, 1, 2, 0, 0],
+    "Warm bass": [3, 6, 7, 5, 2, 0, 0, 0, 0, 0],
     "Less bass": [-6, -5, -4, -2, 0, 0, 0, 0, 0, 0],
     "Treble": [0, 0, 0, 0, 0, 1, 2, 4, 5, 6],
     "Vocal": [-2, -2, -1, 1, 3, 4, 4, 2, 0, -1],
+    "Clear voices": [-6, -5, -3, -2, 0, 2, 5, 5, 2, 0],
+    "Podcast": [-12, -7, 0, 2, 0, 2, 4, 3, -2, -6],
+    "Night": [-9, -7, -4, -1, 1, 3, 3, 1, -2, -5],
+    "Small speakers": [-12, -4, 6, 5, 1, 0, 1, 2, 4, 4],
+    "Gaming": [-3, 0, 2, -1, -2, 1, 4, 6, 4, 1],
+    "Footsteps": [-4, -3, -2, -1, 0, 2, 4, 5, 3, 0],
     "Rock": [5, 4, 2, 0, -1, -1, 1, 3, 4, 5],
+    "Metal": [4, 6, 3, -2, -4, -2, 2, 5, 5, 4],
     "Pop": [-1, 1, 3, 4, 3, 0, -1, -1, 1, 2],
+    "Hip-hop": [7, 8, 5, 1, 0, 0, 1, 0, 2, 3],
     "Electronic": [5, 4, 1, 0, -2, 1, 0, 1, 4, 5],
+    "Jazz": [2, 3, 2, 2, -1, -1, 0, 1, 3, 3],
+    "Acoustic": [2, 3, 3, 1, 1, 1, 2, 3, 3, 2],
     "Classical": [5, 4, 3, 2, -1, -1, 0, 2, 3, 4],
-    "Loudness": [6, 4, 0, 0, -2, 0, -1, -4, 4, 1],
-    "Footsteps": [-4, -3, -2, -1, 0, 2, 4, 5, 3, 0]
+    "Loudness": [6, 4, 0, 0, -2, 0, -1, -4, 4, 1]
 };
 function frequencies(text) {
     const f = String(text).split(",").map(s => parseFloat(s)).filter(n => isFinite(n) && n >= 10 && n <= 22000)
@@ -103,24 +115,178 @@ function band(f, center, q, db) {
     return 10 * Math.log10(size(1 + alpha * a, c, 1 - alpha * a) / size(1 + alpha / a, c, 1 - alpha / a));
 }
 function response(f, freqs, values, q) { return values.reduce((sum, g, i) => g ? sum + band(f, freqs[i], q, g) : sum, 0); }
-// Bands next to each other add up, so the loudest point can be above every single one
-function peak(freqs, values, q) {
-    let top = 0;
-    for (let i = 0; i <= 120; i++) top = Math.max(top, response(20 * Math.pow(1000, i / 120), freqs, values, q));
-    return Math.max(top, ...freqs.map(f => response(f, freqs, values, q)));
+
+// The sliders. What a percent means is written down here and nowhere else:
+//   100% is 10 dB, 150% is 13 dB, 400% is 24 dB, and below 0 the same downwards.
+function curve(percent) { return Math.sign(percent) * Math.pow(Math.abs(percent) / 100, 0.63); }
+function decibels(percent) { return 10 * curve(percent); }
+const most = 30;        // Strength on top of a boosted slider ends here, in dB
+function cap(db) { return Math.max(-most, Math.min(most, db)); }
+
+// A slider's limits: its own, or the wider ones while its Boost is on
+function boosted(v, key) { return v.labBoosts.split(",").includes(key); }
+function limits(spec, v) {
+    const top = boosted(v, spec.key) ? Math.max(v[spec.key + "Limit"] ?? spec.high, spec.high) : spec.high;
+    return { low: spec.low < 0 ? -top : spec.low, high: top };
 }
-function eqGraph(freqs, values, q, safe, level) {
-    const nodes = [{ type: "builtin", name: "pre", label: "linear", control: { Mult: gain(level - (safe ? peak(freqs, values, q) : 0)) } }], links = [];
-    freqs.forEach((f, i) => {
-        nodes.push({ type: "builtin", name: "eq" + i, label: "bq_peaking", control: { Freq: f, Q: q, Gain: values[i] } });
-        links.push({ output: (i ? "eq" + (i - 1) : "pre") + ":Out", input: "eq" + i + ":In" });
-    });
-    return { nodes: nodes, links: links, inputs: ["pre:In"], outputs: ["eq" + (freqs.length - 1) + ":Out"] };
+function held(spec, v) { const l = limits(spec, v); return Math.max(l.low, Math.min(l.high, v[spec.key])); }
+
+// Effects on what you hear. `pitch`, `reverb`, `room` and `damp` add to the sliders,
+// the steps are the microphone's, with some that need two channels.
+const outEffects = {
+    "slowed style": { about: "Lower and dreamy, with a long echo. Live sound cannot really be slowed down, so the tempo stays", pitch: -3, reverb: 45, room: 70, damp: 45, steps: [{ shelf: 6000, db: -4 }, { low: 25 }] },
+    "nightcore style": { about: "Higher and brighter. Live sound cannot really be sped up, so the tempo stays", pitch: 4, steps: [{ shelf: 5000, db: 3 }] },
+    "8D": { about: "Circles around your head. Made for headphones", reverb: 14, room: 45, damp: 40, steps: [{ circle: 0.11 }] },
+    "vinyl": { about: "An old record, with its crackle", steps: [{ low: 45 }, { high: 9000 }, { vinyl: 1 }] },
+    "radio": { about: "A small kitchen radio", steps: [{ mono: 1 }, { low: 280 }, { low: 280 }, { high: 4200 }, { high: 4200 }, { peak: 1600, q: 1, db: 4 }, { drive: 2.2 }, { clip: 0.6 }] },
+    "concert hall": { about: "From a seat in the middle of a big hall", reverb: 60, room: 85, damp: 35, steps: [{ shelf: 7000, db: -2 }] },
+    "next room": { about: "The party is behind that wall", reverb: 18, room: 25, damp: 80, steps: [{ high: 420 }, { high: 700 }, { peak: 90, q: 0.8, db: 4 }] },
+    "underwater": { about: "Muffled and swaying", reverb: 25, room: 40, damp: 90, steps: [{ high: 420 }, { high: 420 }, { drive: 1.6 }, { wobble: 0.7, depth: 0.3 }] }
+};
+function outAbout(name) { return outEffects[name]?.about ?? "Pick a mood for everything you hear"; }
+
+// Everything you hear, left and right. `p` is made by plan() below.
+function outGraph(p) {
+    const nodes = [], links = [], tie = (from, to) => links.push({ output: from, input: to });
+    let count = 0, l, r;
+    const add = (name, label, control, plugin) => {
+        const n = plugin ? { type: "ladspa", name: name, plugin: plugin, label: label } : { type: "builtin", name: name, label: label };
+        if (control) n.control = control;
+        nodes.push(n);
+        return name;
+    };
+    // One on each side
+    const pair = (label, control, plugin, into, out) => {
+        const n = label.replace(/[^a-z]/gi, "").slice(0, 8) + count++, i = ":" + (into ?? "In"), o = ":" + (out ?? "Out");
+        add(n + "l", label, control, plugin); add(n + "r", label, control, plugin);
+        if (l) { tie(l, n + "l" + i); tie(r, n + "r" + i); }
+        l = n + "l" + o; r = n + "r" + o;
+        return n;
+    };
+    const stereo = (name, label, control, plugin, ins, outs) => { add(name, label, control, plugin); tie(l, name + ":" + ins[0]); tie(r, name + ":" + ins[1]); l = name + ":" + outs[0]; r = name + ":" + outs[1]; };
+    const start = pair("copy");
+    pair("linear", { Mult: gain(p.level) });
+    for (const b of p.head) pair(b.label, { Freq: b.freq, Q: b.q, Gain: b.gain });
+    p.freqs.forEach((f, i) => pair("bq_peaking", { Freq: f, Q: p.q, Gain: p.gains[i] }));
+    pair("bq_lowshelf", { Freq: 150, Q: 0.7, Gain: p.bass });
+    pair("bq_peaking", { Freq: 2600, Q: 0.6, Gain: p.vocals });
+    pair("bq_highshelf", { Freq: 5000, Q: 0.7, Gain: p.treble });
+    pair("bq_lowshelf", { Freq: 120, Q: 0.9, Gain: p.bassBoost });
+    if (p.distortion > 0 || p.stay?.distortion) {
+        // Pushed harder and harder into a valve, then into a wall
+        const x = p.distortion / 100, push = 26 * Math.pow(x, 0.6);
+        pair("linear", { Mult: gain(push) });
+        pair("valve", { "Distortion level": Math.min(1, 0.15 * Math.min(1, x * 20) + x * 0.5), "Distortion character": 0.3 }, "valve_1209", "Input", "Output");
+        pair("dcblock", null, null, "In 1", "Out 1");
+        pair("clamp", { Min: -0.7, Max: 0.7 });
+        // Music at its usual level comes out about as loud as it went in
+        pair("linear", { Mult: 0.2 / (0.7 * Math.tanh(0.2 * gain(push) / 0.7)) * Math.tanh(0.2 / 0.7) * 0.7 / 0.2 });
+    }
+    if (p.pitch || p.stay?.pitch) {
+        const cents = Math.round(p.pitch * 100), octaves = Math.trunc(cents / 1200), rest = cents - octaves * 1200, semitones = Math.trunc(rest / 100);
+        stereo("pitch", "rubberband-live-pitchshifter-stereo", { Octaves: octaves, Semitones: semitones, Cents: rest - semitones * 100, "Formant Preserving": 0, "Wet-Dry Mix": 0 }, "ladspa-rubberband", ["Input L", "Input R"], ["Output L", "Output R"]);
+    }
+    for (const s of p.steps) {
+        if (s.low) pair("bq_highpass", { Freq: s.low, Q: 0.707 });
+        else if (s.high) pair("bq_lowpass", { Freq: s.high, Q: 0.707 });
+        else if (s.shelf) pair("bq_highshelf", { Freq: s.shelf, Q: 0.7, Gain: s.db });
+        else if (s.peak) pair("bq_peaking", { Freq: s.peak, Q: s.q, Gain: s.db });
+        else if (s.drive) pair("linear", { Mult: s.drive });
+        else if (s.clip) pair("clamp", { Min: -s.clip, Max: s.clip });
+        else if (s.vinyl) stereo("vinyl", "vynil", { Year: 1965, RPM: 33, "Surface warping": 0.12, Crackle: 0.35, Wear: 0.25 }, "vynil_1905", ["Input L", "Input R"], ["Output L", "Output R"]);
+        else if (s.mono) { const a = l, b = r, n = pair("mixer", { "Gain 1": 0.5, "Gain 2": 0.5 }, null, "In 1"); tie(b, n + "l:In 2"); tie(a, n + "r:In 2"); }
+        else if (s.wobble) {
+            add("sway", "sine", { Freq: s.wobble, Ampl: s.depth / 2 }); add("swayup", "linear", { Mult: 1, Add: 1 - s.depth / 2 }); tie("sway:Out", "swayup:In");
+            const n = pair("mult", null, null, "In 1"); tie("swayup:Out", n + "l:In 2"); tie("swayup:Out", n + "r:In 2");
+        } else if (s.circle) {
+            // Each side hears some of the other, and they take turns
+            const a = l, b = r, m = pair("mixer", { "Gain 1": 0.65, "Gain 2": 0.35 }, null, "In 1"); tie(b, m + "l:In 2"); tie(a, m + "r:In 2");
+            add("orbit", "sine", { Freq: s.circle, Ampl: 0.42 }); add("orbitl", "linear", { Mult: 1, Add: 0.58 }); add("orbitr", "linear", { Mult: -1, Add: 0.58 }); tie("orbit:Out", "orbitl:In"); tie("orbit:Out", "orbitr:In");
+            const n = pair("mult", null, null, "In 1"); tie("orbitl:Out", n + "l:In 2"); tie("orbitr:Out", n + "r:In 2");
+        }
+    }
+    if (p.reverb > 0 || p.stay?.reverb) {
+        const a = l, b = r, x = curve(p.reverb), room = p.room / 100, damp = p.damping / 100;
+        add("hallin", "mixer", { "Gain 1": 0.5, "Gain 2": 0.5 }); tie(a, "hallin:In 1"); tie(b, "hallin:In 2");
+        add("hall", "gverb", { "Roomsize (m)": 5 + 145 * room * room, "Reverb time (s)": 0.4 * Math.pow(15, room), Damping: damp, "Input bandwidth": 1 - damp / 2, "Dry signal level (dB)": -70, "Early reflection level (dB)": -12, "Tail level (dB)": -8 }, "gverb_1216");
+        tie("hallin:Out", "hall:Input");
+        const n = pair("mixer", { "Gain 1": 1 / (1 + 0.6 * x), "Gain 2": 2.4 * x }, null, "In 1"); tie("hall:Left output", n + "l:In 2"); tie("hall:Right output", n + "r:In 2");
+    }
+    pair("linear", { Mult: p.boost });
+    // The way around all of it, to compare. Switching takes no restart, so nothing drops out.
+    const n = pair("mixer", { "Gain 1": p.plain ? 0 : 1, "Gain 2": p.plain ? 1 : 0 }, null, "In 1"); tie(start + "l:Out", n + "l:In 2"); tie(start + "r:Out", n + "r:In 2");
+    // Boosts may be boosts: only what would go over the top is held back, 5 ms ahead
+    stereo("limit", "fastLookaheadLimiter", { "Input gain (dB)": 0, "Limit (dB)": -0.1, "Release time (s)": 0.12 }, "fast_lookahead_limiter_1913", ["Input 1", "Input 2"], ["Output 1", "Output 2"]);
+    return { nodes: nodes, links: links, inputs: [start + "l:In", start + "r:In"], outputs: [l, r] };
 }
-function eqConfig(graph) {
+// From the settings to what outGraph() needs. `spec` gives a slider's limits, `head` is a headphone profile.
+function plan(v, spec, freqs, values, head, plain) {
+    const at = key => held(spec[key], v), strength = curve(at("strength")), fx = outEffects[v.outFx] ?? { steps: [] };
+    const p = {
+        freqs: v.eqOn ? freqs : [], gains: values.map(g => cap(g * strength)), q: v.eqWidth,
+        head: head?.bands ?? [], level: (head?.preamp ?? 0) + (v.eqOn ? v.eqLevel : 0),
+        bass: cap(decibels(at("bass")) * strength), vocals: cap(decibels(at("vocals")) * strength), treble: cap(decibels(at("treble")) * strength), bassBoost: decibels(at("bassBoost")),
+        distortion: at("distortion"), pitch: Math.max(-36, Math.min(36, at("pitch") + (fx.pitch ?? 0))),
+        reverb: at("reverb") + (fx.reverb ?? 0), room: at("reverb") > 0 ? v.room : fx.room ?? v.room, damping: at("reverb") > 0 ? v.damping : fx.damp ?? v.damping,
+        steps: fx.steps, boost: v.boostOn ? v.boostAt / 100 : 1, plain: plain
+    };
+    p.active = v.eqOn || p.head.length > 0 || v.boostOn || v.outFx !== "none" || [p.bass, p.vocals, p.treble, p.bassBoost, p.distortion, p.pitch, p.reverb].some(x => x !== 0);
+    return p;
+}
+function outConfig(graph) {
     return config([chain("Slosh equalizer", graph,
         { "node.name": "slosh_eq", "media.class": "Audio/Sink", "filter.smart": true, "filter.smart.name": "slosh-eq" },
         { "node.name": "slosh_eq_out", "node.passive": true })]);
+}
+
+// Headphone profiles, as AutoEQ writes them. Returns { preamp, bands } or null.
+const kinds = { PK: "bq_peaking", PEQ: "bq_peaking", LS: "bq_lowshelf", LSC: "bq_lowshelf", LSQ: "bq_lowshelf", HS: "bq_highshelf", HSC: "bq_highshelf", HSQ: "bq_highshelf" };
+function profile(text) {
+    text = String(text).slice(0, 100000);
+    const within = (x, low, high) => Math.max(low, Math.min(high, x)), pre = /^\s*Preamp:\s*(-?[\d.]+)\s*dB/mi.exec(text), out = { preamp: pre ? within(parseFloat(pre[1]) || 0, -40, 20) : 0, bands: [] };
+    const graphic = /GraphicEQ:\s*([^\n]+)/i.exec(text);
+    if (graphic) {
+        const points = graphic[1].split(";").map(p => p.trim().split(/\s+/).map(parseFloat)).filter(p => p.length === 2 && p.every(isFinite) && p[0] > 0).sort((a, b) => a[0] - b[0]);
+        if (points.length > 1) out.bands = fitCurve(points);
+    } else for (const line of text.split("\n")) {
+        const m = /^\s*Filter\s*\d*:\s*ON\s+([A-Z]+)\s+Fc\s+([\d.]+)\s*Hz\s+Gain\s+(-?[\d.]+)\s*dB(?:\s+Q\s+([\d.]+))?/i.exec(line), label = m && kinds[m[1].toUpperCase()];
+        if (label && out.bands.length < 32) out.bands.push({ label: label, freq: within(parseFloat(m[2]) || 1000, 10, 22000), gain: within(parseFloat(m[3]) || 0, -30, 30), q: within(parseFloat(m[4]) || 0.707, 0.1, 20) });
+    }
+    return out.bands.length ? out : null;
+}
+// Bands that together follow a curve of [Hz, dB] points. Each is moved by what is still missing at its place.
+function fitCurve(points) {
+    const at = f => {
+        const n = points.findIndex(p => p[0] >= f);
+        if (n < 0) return points[points.length - 1][1];
+        if (n === 0) return points[0][1];
+        const a = points[n - 1], b = points[n];
+        return a[1] + (b[1] - a[1]) * Math.log(f / a[0]) / Math.log(b[0] / a[0]);
+    };
+    const freqs = [], q = 2.2;
+    for (let i = 0; i < 24; i++) freqs.push(Math.round(20 * Math.pow(1000, i / 23)));
+    const values = freqs.map(() => 0);
+    for (let round = 0; round < 200; round++) { const miss = freqs.map(f => at(f) - response(f, freqs, values, q)); miss.forEach((m, i) => values[i] = Math.max(-30, Math.min(30, values[i] + m * 0.3))); }
+    return freqs.map((f, i) => ({ label: "bq_peaking", freq: f, gain: Math.round(values[i] * 100) / 100, q: q }));
+}
+// AutoEQ's list: "- [Name](./source/rig/Name) by source on rig"
+function headphones(list, words, limit) {
+    const want = words.toLowerCase().split(/\s+/).filter(w => w), out = [];
+    if (!want.length) return out;
+    for (const line of list.split("\n")) {
+        const m = /^- \[(.+)\]\(\.\/(.+)\) by (.+)$/.exec(line);
+        if (!m || m[2].includes("..") || !want.every(w => m[1].toLowerCase().includes(w))) continue;
+        out.push({ name: m[1], path: m[2], by: m[3].trim() });
+    }
+    // The closest name first
+    return out.sort((a, b) => a.name.length - b.name.length || a.name.localeCompare(b.name)).slice(0, limit);
+}
+function fileName(name) { return String(name).replace(/[\/\x00-\x1f]/g, " ").replace(/^\.+/, "").trim().slice(0, 90); }
+
+// Presets for the whole page: everything about what you hear, but not the headphones or the microphone
+const whole = ["eqOn", "eqGains", "eqFreqs", "eqWidth", "eqLevel", "bassBoost", "bass", "vocals", "treble", "strength", "distortion", "pitch", "reverb", "room", "damping", "outFx", "labBoosts"];
+function savedLabs(text) {
+    try { const all = JSON.parse(text || "{}"); return all && typeof all === "object" && !Array.isArray(all) ? all : {}; } catch (e) { return {}; }
 }
 
 // Microphone. Steps run in order on the voice:

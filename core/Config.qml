@@ -39,6 +39,12 @@ Singleton {
         if (good === undefined || JSON.stringify(good) === JSON.stringify(v[key])) return;
         replace(Object.assign({}, v, { [key]: good }), key);
     }
+    // Several at once, as one step to undo
+    function assign(values) {
+        const next = Object.assign({}, v);
+        for (const k in values) { const good = Schema.check(k, values[k]); if (good !== undefined) next[k] = good; }
+        replace(next);
+    }
     function reset(key) { set(key, Schema.defaults()[key]); }
     function changed(key) { return JSON.stringify(v[key]) !== JSON.stringify(Schema.defaults()[key]); }
     function undo() {

@@ -8,7 +8,19 @@ Singleton {
     id: root
     readonly property var sink: Pipewire.defaultAudioSink
     readonly property bool ready: sink?.ready && sink.audio ? true : false
-    readonly property real volume: ready ? sink.audio.volume : 0
+    readonly property real device: ready ? sink.audio.volume : 0
+    // Above 100% with Sound Boost, Audio Lab makes it louder in front of its limiter and the device stays at 100%
+    readonly property bool boosting: Config.v.boostOn && Lab.there
+    readonly property real volume: boosting && Config.v.boostAt > 100 ? Config.v.boostAt / 100 : device
+    readonly property real top: boosting ? 4 : Config.v.volumeMax / 100
+    // Turned down by something else, such as Plasma. It must never come back louder than it looks.
+    onDeviceChanged: if (boosting && ready && device < 0.995 && Config.v.boostAt > 100) Config.set("boostAt", 100)
+    function boost(on) {
+        // A device above 100% makes it louder by the cube, the boost by as much as it says
+        const over = on && device > 1 ? Math.min(400, Math.pow(device, 3) * 100) : 100;
+        Config.assign({ boostOn: on, boostAt: over });
+        if (over > 100) sink.audio.volume = 1;
+    }
     readonly property bool muted: ready ? sink.audio.muted : false
     readonly property string icon: muted || volume <= 0 ? "audio-volume-muted-symbolic"
         : volume < 0.34 ? "audio-volume-low-symbolic" : volume < 0.67 ? "audio-volume-medium-symbolic" : "audio-volume-high-symbolic"
@@ -17,7 +29,13 @@ Singleton {
     readonly property var sinks: Pipewire.nodes.values.filter(n => n.isSink && !n.isStream && n.audio && !n.name.startsWith("slosh_"))
     function title(node) { return node.description || node.nickname || node.name; }
     function choose(node) { Pipewire.preferredDefaultAudioSink = node; }
-    function set(v) { if (ready) { sink.audio.volume = Math.max(0, Math.min(v, Config.v.volumeMax / 100)); if (v > 0) sink.audio.muted = false; } }
+    function set(v) {
+        if (!ready) return;
+        v = Math.max(0, Math.min(v, top));
+        sink.audio.volume = boosting ? Math.min(v, 1) : v;
+        if (boosting) Config.set("boostAt", Math.max(100, Math.round(v * 1000) / 10));
+        if (v > 0) sink.audio.muted = false;
+    }
 
     readonly property var source: Pipewire.defaultAudioSource
     readonly property bool micReady: source?.ready && source.audio ? true : false
@@ -49,7 +67,8 @@ Singleton {
 
     function step(by) {
         if (!ready) return;
-        const next = volume + by * Config.v.volumeStep / 100, top = Config.v.volumeMax / 100;
+        const next = volume + by * Config.v.volumeStep / 100;
+        if (boosting) { set(next); return; }
         // Something else may already have set it above our limit; do not jump down
         sink.audio.volume = Math.max(0, by > 0 ? Math.max(Math.min(next, top), volume) : next);
         if (by > 0) sink.audio.muted = false;
@@ -58,7 +77,7 @@ Singleton {
     PwObjectTracker { objects: [Pipewire.defaultAudioSink, Pipewire.defaultAudioSource] }
 
     // Apps that play something. What they are is only known while someone wants to.
-    readonly property bool watching: Ui.sheet === "quick" && Config.v.quickMixer || Ui.settings && Ui.page === "lab" || Config.v.shareOn
+    readonly property bool watching: Ui.sheet === "quick" && Config.v.quickMixer || Ui.settings && Ui.page === "lab" || Config.v.shareOn || Object.keys(Devices.apps).length > 0
     readonly property var streams: watching ? Pipewire.nodes.values.filter(n => n.isStream && !n.name.startsWith("slosh_")) : []
     PwObjectTracker { objects: root.streams }
     // One entry for each app, as a browser has a stream for every tab
@@ -85,6 +104,24 @@ Singleton {
         const name = appEntry(p)?.name || (p["application.name"] ?? "").replace(/^ALSA plug-in \[(.+)\]$/, "$1") || key;
         return name.charAt(0).toUpperCase() + name.slice(1);
     }
+    // An output of its own for an app, by the device's name, or "" for the default one.
+    // PipeWire falls back to the default while the device is gone, and returns by itself.
+    function route(app, name) { Devices.setApp(app.key, name); for (const n of app.nodes) send(n.id, name); }
+    function send(id, name) {
+        sent[id] = name;
+        Quickshell.execDetached(name ? ["pw-metadata", "-n", "default", String(id), "target.object", name, "Spa:String"] : ["pw-metadata", "-n", "default", "-d", String(id), "target.object"]);
+    }
+    property var sent: ({})         // By the stream's id, as apps open new ones all the time
+    onAppsChanged: {
+        const live = {};
+        for (const a of apps) for (const n of a.nodes) {
+            const name = Devices.apps[a.key];
+            if (name && sent[n.id] !== name) send(n.id, name);
+            live[n.id] = sent[n.id];
+        }
+        sent = live;
+    }
+    function outputName(name) { const s = sinks.find(s => s.name === name); return s ? title(s) : name; }
     function appVolume(app) { return app.nodes.reduce((most, n) => Math.max(most, n?.audio?.volume ?? 0), 0); }
     function appMuted(app) { return app.nodes.every(n => n?.audio?.muted ?? false); }
     function setApp(app, v) { for (const n of app.nodes) if (n?.audio) { n.audio.volume = Math.max(0, Math.min(v, Config.v.volumeMax / 100)); if (v > 0) n.audio.muted = false; } }

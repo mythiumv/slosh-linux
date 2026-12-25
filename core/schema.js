@@ -21,6 +21,9 @@ const categories = [
     ["Profiles", "user-symbolic", ["profiles"]]
 ];
 
+// Audio Lab's own pages, and the groups on each
+const tabs = [["sound", "Sound", ["Equalizer", "Tone", "Effects", "Sound Boost", "Boost limits"]], ["headphones", "Headphones", ["Headphones"]], ["apps", "Apps", ["Apps"]],
+    ["mic", "Microphone", ["Microphone effect", "Your own effect", "Share sound into the microphone", "Levels"]]];
 const S = [];
 // Shown by a page's own controls instead of as a row, but still found by search
 function drawn(row) { return Object.assign(row, { drawn: true }); }
@@ -34,6 +37,8 @@ function int(key, label, def, min, max, unit, hint) { return { key, label, type:
 function real(key, label, def, min, max, hint) { return { key, label, type: "real", def, min, max, hint }; }
 function color(key, label, def, hint) { return { key, label, type: "color", def, hint }; }
 function text(key, label, def, hint) { return { key, label, type: "text", def, hint }; }
+// An Audio Lab slider: `low` to `high`, or as far as its Boost limit goes. `far` is the most a limit can be.
+function slider(key, label, def, low, high, far, unit, hint) { return { key, label, type: "real", def, min: low < 0 ? -far : low, max: far, low, high, step: unit === "%" ? 5 : 0.5, unit, hint }; }
 function choice(key, label, def, options, hint) { return { key, label, type: "choice", def, options, hint }; }
 
 add("look", "Accent", [
@@ -200,7 +205,43 @@ add("lab", "Equalizer", [
     text("eqFreqs", "Bands", "31,62,125,250,500,1000,2000,4000,8000,16000", "Up to 20 frequencies in Hz, from low to high"),
     real("eqWidth", "Band width", 1.41, 0.3, 6, "Lower is wider"),
     int("eqRange", "Slider range", 12, 3, 24, "dB"),
-    bool("eqSafe", "Keep it from distorting", true, "Turns everything down by as much as the strongest band adds")
+]);
+add("lab", "Tone", [
+    drawn(slider("bassBoost", "Bass Boost", 0, 0, 100, 600, "%", "Real low end, on top of the equalizer")),
+    drawn(slider("bass", "Bass", 0, -150, 150, 600, "%", "Everything below about 150 Hz")),
+    drawn(slider("vocals", "Vocals", 0, -150, 150, 600, "%", "Presence and clarity of voices")),
+    drawn(slider("treble", "Treble", 0, -150, 150, 600, "%", "Everything above about 5 kHz")),
+    drawn(slider("strength", "Strength", 100, -150, 150, 600, "%", "How strongly the equalizer, Bass, Vocals and Treble act. 0 is none, below 0 turns them around"))
+]);
+add("lab", "Effects", [
+    drawn(slider("distortion", "Distortion", 0, 0, 100, 600, "%", "From warm to heavily clipped")),
+    drawn(slider("pitch", "Pitch", 0, -12, 12, 24, "st", "Semitones, at the same speed. Delays the sound a little, which videos can show")),
+    drawn(slider("reverb", "Reverb", 0, 0, 100, 600, "%", "")),
+    drawn(slider("room", "Room size", 50, 0, 100, 100, "%", "Of the reverb")),
+    drawn(slider("damping", "Damping", 50, 0, 100, 100, "%", "Soft walls take the highs out of the reverb")),
+    drawn(choice("outFx", "Output effect", "none", ["none", "slowed style", "nightcore style", "8D", "vinyl", "radio", "concert hall", "next room", "underwater"], "For everything you hear")),
+    drawn(text("labBoosts", "Boosted sliders", "", "Sliders whose Boost is on, separated by commas")),
+    drawn(text("labSaved", "Your Audio Lab presets", "", ""))
+]);
+add("lab", "Sound Boost", [
+    drawn(bool("boostOn", "Sound Boost", false, "Lets the volume go up to 400%. A limiter keeps it from clipping")),
+    drawn(real("boostAt", "Boosted volume", 100, 100, 400))
+]);
+add("lab", "Headphones", [
+    drawn(text("headphones", "Headphone profile", "", "Evens out your headphones, with profiles of the AutoEQ project"))
+]);
+add("lab", "Boost limits", [], [
+    int("bassBoostLimit", "Bass Boost", 400, 100, 600, "%"),
+    int("bassLimit", "Bass", 400, 150, 600, "%"),
+    int("vocalsLimit", "Vocals", 400, 150, 600, "%"),
+    int("trebleLimit", "Treble", 400, 150, 600, "%"),
+    int("strengthLimit", "Strength", 400, 150, 600, "%"),
+    int("distortionLimit", "Distortion", 400, 100, 600, "%"),
+    int("reverbLimit", "Reverb", 400, 100, 600, "%"),
+    int("pitchLimit", "Pitch", 24, 12, 24, "semitones")
+]);
+add("lab", "Apps", [
+    bool("quickMixer", "App volumes in quick settings", true, "Under Volume")
 ]);
 add("lab", "Microphone effect", [
     drawn(choice("micFx", "Effect", "none", ["none", "potato", "microwave", "walkie-talkie", "robot", "underwater", "phone", "your own"], "Every app that listens to your microphone hears it")),
@@ -228,8 +269,7 @@ add("lab", "Share sound into the microphone", [
 ]);
 add("lab", "Levels", [
     int("micMax", "Highest microphone volume", 100, 100, 500, "%", "Above 100 boosts a quiet microphone"),
-    drawn(int("micLockAt", "Locked microphone volume", 100, 0, 500, "%")),
-    bool("quickMixer", "App volumes in quick settings", true, "Under Volume, behind its arrow")
+    drawn(int("micLockAt", "Locked microphone volume", 100, 0, 500, "%"))
 ], [
     bool("micLock", "Lock the microphone volume", false, "Puts it back when an app changes it")
 ]);
@@ -435,7 +475,7 @@ need("startPlain", "Only for an icon name, not for a picture", v => !v.startIcon
 need("titleWidth", "Turn on Show window titles, or add Window title under Layout", v => v.appTitles || JSON.stringify(v.layout).includes('"title"'));
 need("mediaArt mediaArtist mediaWidth mediaButtons mediaProgress mediaHidePaused", "Turn off Hide the player first", v => !v.mediaHidden);
 need("mediaSpin", "Needs the player, Album art and Animations", v => !v.mediaHidden && v.mediaArt && v.animations);
-need("eqLevel eqSafe", "Turn on the Equalizer first", v => v.eqOn);
+need("eqLevel", "Turn on the Equalizer first", v => v.eqOn);
 need("fxAmount", "Pick a microphone effect first", v => v.micFx !== "none");
 need("fxLow fxHigh fxDrive fxClip fxRing fxWobble fxDepth fxHumHz fxHum", "Pick the microphone effect Your own first", v => v.micFx === "your own");
 need("shareLevel shareVoice", "Turn on Share sound into the microphone first", v => v.shareOn);

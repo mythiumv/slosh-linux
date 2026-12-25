@@ -4,7 +4,7 @@
 cd "$(dirname "${BASH_SOURCE[0]}")" || exit 1
 out=$(mktemp -d)
 tests=("$@")
-[ $# -gt 0 ] || tests=("stress 1 looks" "stress 1 data" "stress 1 windows" "quick edit" "quick basics" "quick rough" polish motion "menus apps" "menus tray" "menus keys" "switcher use" "switcher many" search
+[ $# -gt 0 ] || tests=("stress 1 looks" "stress 1 data" "stress 1 windows" "quick edit" "quick basics" "quick rough" polish motion look "menus apps" "menus tray" "menus keys" "switcher use" "switcher many" search
     "chaos search" "chaos tray" "chaos rest" "chaos pins" extras players mouse drag "edges top" "edges left" "edges right" "edges bottom")
 one() {
     read -r name part <<< "$1"

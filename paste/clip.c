@@ -354,7 +354,7 @@ int main(int argc, char **argv) {
     int seen = 0;
     for (;;) {
         if (reads != seen) { seen = reads; last = ms(); }
-        long left = seen ? last + 350 - ms() : from + 3000 - ms();
+        long left = seen ? last + 800 - ms() : from + 3000 - ms();
         if (left <= 0) break;
         turn(left);
     }

@@ -13,7 +13,14 @@ Target {
     readonly property bool inBar: !bar.upright
     place: "search"
     custom: true
-    blobbed: !inBar         // Material brings its own hover state
+    blobbed: !inBar || Config.v.searchBlob
+    property real drawn: implicitWidth      // Its width right now; the pill animates it
+    // How much of it the blob covers. The blob then is its background.
+    readonly property real covered: {
+        if (!inBar || !blobbed || bar.blobTo <= bar.blobFrom) return 0;
+        const r = bar.rangeOf(root);
+        return r ? Math.max(0, Math.min((Math.min(bar.blobTo, r.b) - Math.max(bar.blobFrom, r.a)) / (r.b - r.a), 1)) : 0;
+    }
     tip: inBar ? "" : "Search"
     implicitWidth: inBar ? field.implicitWidth : 28
     implicitHeight: inBar ? Config.v.thickness - 10 : 28
@@ -36,7 +43,9 @@ Target {
         id: field
         visible: root.inBar
         height: root.implicitHeight
-        width: implicitWidth
+        width: root.drawn
+        covered: root.covered
+        blobbed: root.blobbed
         active: root.active && root.inBar
         rest: Config.v.searchWidth
         wide: Config.v.searchWidth + Config.v.searchGrow

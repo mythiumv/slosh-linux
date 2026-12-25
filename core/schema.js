@@ -113,6 +113,7 @@ add("apps", "Search bar", [
     int("searchWidth", "Width", 220, 100, 600, "px"),
     int("searchGrow", "Grows while typing", 80, 0, 400, "px"),
     text("searchHint", "Hint", "Search"),
+    bool("searchBlob", "Blob on the search bar", true, "Off keeps its own background and hover effect"),
     choice("searchColors", "Colors", "slosh", ["slosh", "material", "accent"], "Material is its own purple-gray, accent makes a scheme from the accent color"),
     bool("searchFiles", "Find files", true, "Uses Plasma's file index"),
     text("searchWeb", "Web search", "https://duckduckgo.com/?q=%s", "%s is what you typed. Empty turns it off")

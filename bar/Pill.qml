@@ -43,8 +43,17 @@ Item {
         Spring.aim(trail, side === "end" ? from : to, period * 1.7, 1);
         bar.wake();
     }
+    // Modules move with the same spring as the pill's edges, started in the same
+    // frame, so everything in a pill stays together while it grows.
+    function slots() { const l = []; for (let i = 0; i < modules.count; i++) if (modules.itemAt(i)) l.push(modules.itemAt(i)); return l; }
+    function settle() {
+        flow.forceLayout();
+        for (const s of slots()) s.settle();
+    }
+    function offsetOf(t) { for (let p = t; p && p !== root; p = p.parent) if (p.glide) return p.offset; return 0; }
     function step(dt) {
-        const busy = [a, b, trail, spot].map(s => Spring.step(s, dt)).some(x => x);
+        let busy = [a, b, trail, spot].map(s => Spring.step(s, dt)).some(x => x);
+        for (const s of slots()) busy = s.step(dt) || busy;
         if (bar.upright) y = spot.x; else x = spot.x;
         return busy;
     }
@@ -66,18 +75,48 @@ Item {
 
     Grid {
         id: flow
-        anchors.centerIn: parent
+        // Not centered, or it would jump whenever the pill's length lags a frame behind
+        readonly property real edge: Math.max(Config.v.pillPad, (Config.v.thickness - (root.bar.upright ? height : width)) / 2)
+        x: root.bar.upright ? (parent.width - width) / 2 : edge
+        y: root.bar.upright ? edge : (parent.height - height) / 2
         // Columns without anything in them would still add spacing
         columns: root.bar.upright ? 1 : Math.max(Array.from(visibleChildren).filter(c => c.width > 0 && c.height > 0).length, 1)
         spacing: Config.v.moduleGap
         horizontalItemAlignment: Grid.AlignHCenter
         verticalItemAlignment: Grid.AlignVCenter
         Repeater {
+            id: modules
             model: root.modelData.modules
             Loader {
                 id: slot
                 required property string modelData
                 readonly property bool own: modelData.startsWith("custom:")
+                readonly property var glide: Spring.make(0)     // Its start in the pill
+                readonly property var grow: Spring.make(0)      // Its length
+                readonly property real at: root.bar.upright ? y : x
+                readonly property real length: root.bar.upright ? height : width
+                property bool seen: false
+                property real offset: 0     // How far it is drawn from its place
+                function show() { offset = glide.x - at; if (item?.drawn !== undefined) item.drawn = grow.x; }
+                function settle() {
+                    if (!visible || !root.shown) seen = false;
+                    else if (!seen) { Spring.snap(glide, at); Spring.snap(grow, length); seen = true; }
+                    else {
+                        if (glide.to !== at) Spring.aim(glide, at, Config.v.spring, root.bar.damping);
+                        if (grow.to !== length) Spring.aim(grow, length, Config.v.spring, root.bar.damping);
+                        root.bar.wake();
+                    }
+                    if (!seen) { Spring.snap(glide, at); Spring.snap(grow, length); }
+                    show();
+                }
+                function step(dt) {
+                    const moved = Spring.step(glide, dt), grown = Spring.step(grow, dt);
+                    show();
+                    return moved || grown;
+                }
+                onAtChanged: { offset = seen ? glide.x - at : 0; root.bar.queueLayout(); }
+                onLengthChanged: root.bar.queueLayout()
+                transform: Translate { x: root.bar.upright ? 0 : slot.offset; y: root.bar.upright ? slot.offset : 0 }
                 visible: status === Loader.Ready && item.implicitWidth > 0 && item.implicitHeight > 0
                 Component.onCompleted: {
                     const file = own ? "Custom" : modelData.charAt(0).toUpperCase() + modelData.slice(1);

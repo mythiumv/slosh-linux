@@ -6,19 +6,56 @@ import qs.core
 
 Singleton {
     id: root
-    readonly property var player: {
-        const all = Mpris.players.values, want = Config.v.mediaPlayer.toLowerCase();
-        const score = p => (want && (p.identity + p.dbusName).toLowerCase().includes(want) ? 4 : 0)
-            + (p.isPlaying ? 2 : 0) + (p.trackTitle ? 1 : 0);
-        return all.length ? all.reduce((a, b) => score(b) > score(a) ? b : a) : null;
+    // It stays on one player until that is gone or another one starts, so pausing
+    // never hands the buttons to a different player.
+    property var player: null
+    function preferred(p) { const want = Config.v.mediaPlayer.trim().toLowerCase(); return want !== "" && (p.identity + p.dbusName).toLowerCase().includes(want); }
+    function choose(started) {
+        const all = Mpris.players.values;
+        const score = p => (preferred(p) ? 4 : 0) + (p.isPlaying ? 2 : 0) + (p.trackTitle ? 1 : 0);
+        let best = all.length ? all.reduce((a, b) => score(b) > score(a) ? b : a) : null;
+        if (player && all.includes(player) && (player.trackTitle || player.isPlaying) && preferred(player) === preferred(best))
+            best = started && started !== player && !player.isPlaying && preferred(started) === preferred(player) ? started : player;
+        if (player !== best) { wish = null; player = best; }
     }
-    readonly property bool playing: player?.isPlaying ?? false
+    Instantiator {
+        model: Mpris.players
+        delegate: Connections {
+            required property var modelData
+            target: modelData
+            function onIsPlayingChanged() { root.choose(modelData.isPlaying ? modelData : null); }
+            function onTrackTitleChanged() { root.choose(null); }
+        }
+        onObjectAdded: Qt.callLater(root.choose, null)
+        onObjectRemoved: Qt.callLater(root.choose, null)
+    }
+    Connections { target: Config; function onVChanged() { root.choose(null); } }
+
+    // What you asked for last, until the player has caught up. Players answer
+    // late, and ignore a second press that comes before that.
+    property var wish: null
+    readonly property bool playing: wish ?? player?.isPlaying ?? false
+    function toggle() {
+        if (!player || !(playing ? player.canPause : player.canPlay || player.canTogglePlaying)) return;
+        wish = !playing;
+        waiting.restart();
+        ask();
+    }
+    function ask() { if (wish) player.play(); else player.pause(); }
+    function next() { if (player?.canGoNext) player.next(); }
+    function previous() { if (player?.canGoPrevious) player.previous(); }
+    Connections {
+        target: root.player
+        function onIsPlayingChanged() { if (root.wish !== null && root.wish !== root.player.isPlaying) root.ask(); }
+    }
+    Timer { id: waiting; interval: 1500; onTriggered: root.wish = null }
+
     readonly property string title: player?.trackTitle ?? ""
     readonly property string artist: player?.trackArtist ?? ""
     readonly property string art: player?.trackArtUrl ?? ""
     readonly property bool song: title !== "" && (playing || !Config.v.mediaHidePaused)
     readonly property bool on: song && !Config.v.mediaHidden
-    readonly property bool timed: on && player.positionSupported && player.lengthSupported && player.length > 0
+    readonly property bool timed: on && !!player && player.positionSupported && player.lengthSupported && player.length > 0
     property real progress: 0
 
     function open() {

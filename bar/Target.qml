@@ -11,6 +11,7 @@ Item {
     property bool focused: false    // The blob's home
     property bool blobbed: true
     property string tip: ""
+    property int number: 0          // Given by the bar, tells targets apart
     property bool custom: false     // Handles its gestures itself
     property bool swaps: false      // Ctrl+click is a gesture of its own
     signal gesture(string name)
@@ -33,8 +34,10 @@ Item {
     }
     function fire(name) {
         if (Ui.sheet === "search" && place !== "search") Ui.sheet = "";
+        Ui.asking = root;
         if (custom) gesture(name);
         else Actions.fire(place, name, bar, middle());
+        Ui.asking = null;
     }
 
     onFocusedChanged: bar?.queueLayout()
@@ -68,6 +71,15 @@ Item {
         Component.onDestruction: drop()
         anchors.fill: parent
         anchors.margins: -root.bar.reach
+        // A click goes to what the blob is on, also between two items
+        containmentMask: root.blobbed && !root.bar.carried ? nearest : null
+        QtObject {
+            id: nearest
+            function contains(at: point): bool {
+                const p = area.mapToItem(root.bar.strip, at.x, at.y);
+                return root.bar.nearest(root.bar.upright ? p.y : p.x) === root;
+            }
+        }
         acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
         onPressedChanged: root.bar.press(pressed)
         onClicked: e => { if (!moved) root.fire(e.button === Qt.LeftButton ? (root.swaps && e.modifiers & Qt.ControlModifier ? "ctrl" : "left") : e.button === Qt.MiddleButton ? "middle" : "right"); }

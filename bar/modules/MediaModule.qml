@@ -89,12 +89,11 @@ Grid {
                 blobbed: root.on
                 width: 32; height: 32
                 onGesture: name => {
-                    const p = Media.player;
                     if (name === "up" || name === "down") Audio.step(name === "up" ? 1 : -1);
-                    else if (name !== "left" || !p) return;
-                    else if (modelData[1] === "next song") { if (p.canGoNext) p.next(); }
-                    else if (modelData[1] === "previous song") { if (p.canGoPrevious) p.previous(); }
-                    else if (p.canTogglePlaying) p.togglePlaying();
+                    else if (name !== "left") return;
+                    else if (modelData[1] === "next song") Media.next();
+                    else if (modelData[1] === "previous song") Media.previous();
+                    else Media.toggle();
                 }
                 Glyph {
                     anchors.centerIn: parent

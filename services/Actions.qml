@@ -25,9 +25,9 @@ Singleton {
         case "launcher": Ui.toggle("launcher", bar, along); break;
         case "settings": Ui.openSettings(); break;
         case "telemetry": Ui.toggle("telemetry", bar, along); break;
-        case "play or pause": if (Media.player?.canTogglePlaying) Media.player.togglePlaying(); break;
-        case "next song": if (Media.player?.canGoNext) Media.player.next(); break;
-        case "previous song": if (Media.player?.canGoPrevious) Media.player.previous(); break;
+        case "play or pause": Media.toggle(); break;
+        case "next song": Media.next(); break;
+        case "previous song": Media.previous(); break;
         case "open player": Media.open(); break;
         case "volume up": Audio.step(1); break;
         case "volume down": Audio.step(-1); break;

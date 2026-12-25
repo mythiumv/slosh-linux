@@ -4,12 +4,14 @@ import qs.services
 
 // Deliberately not Slosh's look: a Material Design 3 search bar. Full corners,
 // surface container high, leading and trailing icons, state layers, a ripple,
-// and emphasized motion. Sizes shrink with the bar, as M3 density allows.
+// while its motion and the blob are Slosh's. Sizes shrink with the bar, as M3 density allows.
 Item {
     id: root
     property bool active: false
     property real rest: 220
     property real wide: 300
+    property real covered: 0        // 0 to 1, how much the blob takes over the background
+    property bool blobbed: false
     property alias input: input
     signal pressed()
     signal closed()
@@ -31,22 +33,17 @@ Item {
 
     Rectangle {
         id: box
-        width: root.active ? root.wide : root.rest
-        // M3 emphasized easing, long 1 in and medium 2 out
-        Behavior on width {
-            enabled: Config.v.animations
-            NumberAnimation { duration: root.active ? 450 : 300; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.05, 0, 0.133, 0.06, 0.166, 0.4, 0.208, 0.82, 0.25, 1, 1, 1] }
-        }
+        width: root.width
         height: parent.height
         radius: height / 2
-        color: root.container
+        color: Qt.alpha(root.container, root.container.a * (1 - root.covered))
 
         // State layer: 8 % hovered, 10 % pressed
         Rectangle {
             anchors.fill: parent
             radius: parent.radius
             color: root.onSurface
-            opacity: area.pressed ? 0.1 : area.containsMouse && !root.active ? 0.08 : 0
+            opacity: area.pressed ? 0.1 : area.containsMouse && !root.active && !root.blobbed ? 0.08 : 0
             Behavior on opacity { NumberAnimation { duration: 150 } }
         }
         Item {      // Ripple, kept inside the round ends

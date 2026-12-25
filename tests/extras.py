@@ -8,7 +8,7 @@ def shot(n):
     if SHOT: subprocess.run(["spectacle", "-b", "-n", "-m", "-o", f"{SHOT}/{n}.png"], capture_output=True)
 log = open(S + "/tray.txt", "w")
 icons = subprocess.Popen(["qml6", "--apptype", "widget", D + "/tests/tray.qml"], env=dict(env, QT_QPA_PLATFORM="wayland"), stdout=log, stderr=log)
-song = subprocess.Popen([sys.executable, D + "/tests/song.py"]); time.sleep(3)
+song = subprocess.Popen([sys.executable, D + "/tests/song.py"], stdin=subprocess.PIPE); time.sleep(3)
 def tray(): return json.loads(call("probe", "tray"))
 def where(tip): return json.loads(call("probe", "where", tip) or "null")
 def center(): return [p["length"] for p in st()["pills"] if p["side"] == "center"][0]

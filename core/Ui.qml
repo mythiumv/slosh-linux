@@ -10,11 +10,14 @@ Singleton {
     property var screen: null
     property real along: 0          // Middle of the place it opened from
     property var menu: []
+    property var asking: null       // The bar item being clicked right now
+    property var from: null         // The one the open sheet belongs to; the blob stays there
 
     function toggle(name, bar, at) {
         if (sheet === name) { sheet = ""; return; }
         screen = bar ? bar.screen : Quickshell.screens[0];
         along = at ?? 0;
+        from = asking;
         sheet = name;
     }
     function openMenu(items, bar, at) {

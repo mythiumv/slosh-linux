@@ -11,6 +11,13 @@ Grid {
     required property var bar
     columns: bar.upright ? 1 : 99
     spacing: 0
+    // Too many apps for the bar: titles give way first, then the space between
+    // the icons, then their size
+    readonly property bool titles: Config.v.appTitles && !bar.upright
+    readonly property int windowed: { let n = 0; for (let i = 0; titles && i < tasks.count; i++) if (tasks.itemAt(i) && !tasks.itemAt(i).launcher) n++; return n; }
+    readonly property real cell: Math.min(Config.v.iconSize + Config.v.iconGap, Math.max(Math.floor(bar.appRoom / Math.max(tasks.count, 1)), 14))
+    readonly property int icon: Math.min(Config.v.iconSize, Math.max(cell - 4, 10))
+    readonly property real titleRoom: windowed ? Math.min(Config.v.titleWidth, Math.floor((bar.appRoom - tasks.count * cell) / windowed) - 8) : 0
     readonly property var pins: Config.v.pinned.split(",").map(s => s.trim()).filter(s => s).map(s => "applications:" + s.replace(/\.desktop$/, "") + ".desktop")
     function idOf(url) { const m = /applications:(.+)\.desktop/.exec(String(url)); return m ? m[1] : ""; }
     function setPinned(id, yes) {
@@ -121,7 +128,7 @@ Grid {
             readonly property bool active: model.IsActive === true
             readonly property int windows: model.IsGroupParent ? model.ChildCount : launcher ? 0 : 1
             readonly property string app: root.idOf(model.LauncherUrlWithoutIcon ?? "")
-            readonly property bool wide: Config.v.appTitles && !launcher && !root.bar.upright
+            readonly property bool wide: root.titles && !launcher && root.titleRoom >= 24
             bar: root.bar
             custom: true
             focused: active
@@ -138,8 +145,8 @@ Grid {
             transform: Translate { x: root.bar.upright ? 0 : task.shift; y: root.bar.upright ? task.shift : 0 }
             z: carried ? 1 : 0
             tip: windows > 1 ? (model.AppName || model.display) + ", " + windows + " windows" : model.display ?? ""
-            width: root.bar.upright ? Config.v.iconSize + 12 : Config.v.iconSize + Config.v.iconGap + (wide ? Config.v.titleWidth + 8 : 0)
-            height: root.bar.upright ? Config.v.iconSize + Config.v.iconGap : Config.v.thickness - 12
+            width: root.bar.upright ? Config.v.iconSize + 12 : root.cell + (wide ? root.titleRoom + 8 : 0)
+            height: root.bar.upright ? root.cell : Config.v.thickness - 12
 
             function at(child) { return child === undefined ? tm.makeModelIndex(index) : tm.makeModelIndex(index, child); }
             function activate() {
@@ -189,12 +196,12 @@ Grid {
                 spacing: 8
                 Picture {
                     source: task.model.decoration
-                    size: Config.v.iconSize
+                    size: root.icon
                     round: Config.v.roundIcons
                     scale: task.grow * task.pop
                     opacity: task.model.IsMinimized === true ? 0.55 : 1
                 }
-                Txt { visible: task.wide; width: Config.v.titleWidth; text: task.model.display ?? ""; anchors.verticalCenter: parent.verticalCenter }
+                Txt { visible: task.wide; width: root.titleRoom; text: task.model.display ?? ""; anchors.verticalCenter: parent.verticalCenter }
             }
             Rectangle {
                 readonly property bool line: Config.v.indicator === "line"

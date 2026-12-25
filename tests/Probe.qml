@@ -8,9 +8,28 @@ import qs.services
 Scope {
     id: root
     required property var bars
+    property var settings: null         // The settings window's loader
     readonly property var bar: bars.instances[0] ?? null
+    // Samples what is drawn on every frame, to see motion instead of only its end
+    property var frames: []
+    property real since: 0
+    function sample() {
+        const b = root.bar, pills = [];
+        for (const c of b.strip.children) if (c.trail && c.side === "start") pills.push([c.a.x, c.b.x]);
+        const x = t => { const p = t.mapToItem(b.strip, 0, 0); return b.upright ? p.y : p.x; };
+        const f = b.targets.find(t => t.place === "search")?.children[1];
+        const menu = root.settings?.item?.marker;
+        return { t: Date.now() - since, pills: pills, search: f ? x(f) + f.children[0].width : 0,
+            apps: b.targets.filter(t => t.drags && t.width > 0).map(x).sort((a, b) => a - b), blob: [b.bl.x, b.br.x], drawn: [b.lastBlob?.x, b.lastBlob?.z],
+            menu: menu ? [menu.y, menu.height] : null };
+    }
+    FrameAnimation { id: recorder; onTriggered: root.frames.push(root.sample()) }
     IpcHandler {
         target: "probe"
+        function record(): void { root.frames = []; root.since = Date.now(); recorder.running = true; }
+        function recorded(): string { recorder.running = false; return JSON.stringify(root.frames); }
+        function media(): string { const p = Media.player; return JSON.stringify(p ? { name: p.identity, playing: Media.playing, title: Media.title, on: Media.on } : null); }
+        function buttons(): string { return JSON.stringify(root.bar.targets.filter(t => t.width === 32 && t.custom && t.modelData).map(t => [t.modelData[1], t.middle()])); }
         function places(): string { return JSON.stringify(root.bar.targets.map(t => t.place)); }
         function hover(index: int): void { root.bar.hovered = root.bar.targets[index] ?? null; }
         function press(down: bool): void { root.bar.press(down); }

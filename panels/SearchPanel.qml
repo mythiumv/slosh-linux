@@ -32,16 +32,13 @@ Sheet {
         height: parent.height - y - 8
         clip: true
         Txt { visible: !Search.results.length; x: 14; height: 44; dim: true; text: Search.q ? "Nothing found" : "Apps, files, settings, sums and the web" }
-        // The blob rests on the chosen result; its edges arrive one by one
-        Rectangle {
-            readonly property Springy upper: Springy { period: 45; damping: 0.7; enabled: Config.v.animations && root.open; to: Search.index * root.rowHeight }
-            readonly property Springy lower: Springy { period: 65; damping: 0.7; enabled: Config.v.animations && root.open; to: (Search.index + 1) * root.rowHeight }
+        Marker {
             visible: Search.results.length > 0
+            enabled: root.open
+            at: Search.index * root.rowHeight
+            size: root.rowHeight
             width: parent.width
-            y: Math.min(upper.value, lower.value - 20)
-            height: Math.max(lower.value - upper.value, 20)
             radius: Math.max(Config.v.panelCorner - 8, 4)
-            color: Config.v.cardColor
         }
         Repeater {
             model: Search.results

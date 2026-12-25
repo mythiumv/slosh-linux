@@ -17,7 +17,7 @@ PanelWindow {
     readonly property real thickness: Config.v.thickness
     readonly property real headroom: Math.max(Config.v.glow, 20) + 4
     readonly property real damping: Math.max(1 - Config.v.bounce / 100, 0.1)
-    readonly property real reach: 4
+    readonly property real reach: 14        // How far around it an item still counts
     readonly property alias strip: strip
     property bool typing: false     // The search bar is in use
     readonly property bool pointed: pointer.containsMouse
@@ -58,7 +58,8 @@ PanelWindow {
 
     // Targets
 
-    function addTarget(t) { targets = targets.concat([t]); queueLayout(); }
+    property int numbers: 0
+    function addTarget(t) { t.number = ++numbers; targets = targets.concat([t]); queueLayout(); }
     function removeTarget(t) {
         targets = targets.filter(x => x !== t);
         if (carried === t) carried = null;
@@ -70,22 +71,23 @@ PanelWindow {
         for (let p = t; p; p = p.parent) if (p.modelData?.side !== undefined && p.trail) return p;
         return null;
     }
-    // Where a target will be once its pill has settled
+    // Where a target will be once everything has settled
     function rangeOf(t) {
         const pill = pillOf(t);
         if (!pill || !pill.shown || !t.visible) return null;
-        const p = t.mapToItem(pill, 0, 0), at = pill.start + (upright ? p.y : p.x);
+        const p = t.mapToItem(pill, 0, 0), at = pill.start + (upright ? p.y : p.x) - pill.offsetOf(t);
         const size = upright ? t.height : t.width, pad = Config.v.blobPad;
         // Big targets must not poke out of their pill
         const low = pill.start + 4, high = pill.start + pill.length - 4;
         // Alone in its pill, Start is one round button
-        if (t.place === "start" && pill.modelData.modules.length === 1) return { a: low, b: high, end: pill.side === "end" };
-        return { a: Math.max(at - pad, low), b: Math.min(at + size + pad, high), end: pill.side === "end" };
+        if (t.place === "start" && pill.modelData.modules.length === 1) return { a: low, b: high, end: pill.side === "end", n: t.number };
+        return { a: Math.max(at - pad, low), b: Math.min(at + size + pad, high), end: pill.side === "end", n: t.number };
     }
 
     // Layout
 
     property bool queued: false
+    property real appRoom: 1e5
     function queueLayout() {
         if (queued) return;
         queued = true;
@@ -96,6 +98,7 @@ PanelWindow {
         if (span < 10) return;
         const all = [];
         for (let i = 0; i < pills.count; i++) if (pills.itemAt(i)) all.push(pills.itemAt(i));
+        for (const p of all) p.settle();
         const gap = Config.v.pillGap, side = Config.v.sideMargin;
         const of = s => all.filter(p => p.side === s);
         let left = side, right = span - side;
@@ -117,6 +120,11 @@ PanelWindow {
             p.place(at, p.wanted, fits);
             if (fits) at += p.wanted + gap;
         }
+        // What is left for the apps, with room for the search bar to open
+        const apps = targets.filter(t => t.drags && t.visible).reduce((s, t) => s + (upright ? t.height : t.width), 0);
+        const sides = all.filter(p => p.side !== "center" && p.wanted > 0);
+        const spare = !upright && !typing && targets.some(t => t.place === "search") ? Config.v.searchGrow : 0;
+        appRoom = Math.max(span - 2 * side - sum(sides) - spare + apps, 0);
         findHovered();
         updateBlob();
         const line = lineOf(0), out = [];
@@ -133,18 +141,19 @@ PanelWindow {
 
     // Hover
 
-    function findHovered() {
-        let best = carried;
-        if (!best && pointer.containsMouse) {
-            const at = upright ? pointer.mouseY : pointer.mouseX;
-            let near = 14;      // Gaps between icons belong to the nearest one
-            for (const t of targets) {
-                const r = t.blobbed ? rangeOf(t) : null;
-                if (!r) continue;
-                const d = Math.max(r.a - at, at - r.b, 0);
-                if (d < near) { near = d; best = t; }
-            }
+    // Gaps between icons belong to the nearest one
+    function nearest(at) {
+        let best = null, near = reach;
+        for (const t of targets) {
+            const r = t.blobbed ? rangeOf(t) : null;
+            if (!r) continue;
+            const d = Math.max(r.a - at, at - r.b, 0);
+            if (d < near) { near = d; best = t; }
         }
+        return best;
+    }
+    function findHovered() {
+        const best = carried ?? (pointer.containsMouse ? nearest(upright ? pointer.mouseY : pointer.mouseX) : null);
         if (hovered !== best) hovered = best;
     }
 
@@ -155,6 +164,8 @@ PanelWindow {
     readonly property var squeeze: Spring.make(0)
     readonly property var away: Spring.make(0)      // 1 is hidden past the edge
     property real blobSize: 0
+    property real blobFrom: 0       // Where it is drawn right now
+    property real blobTo: 0
     property var aimed: null
     property var lastHome: ({ target: null })
     property bool homeIsStart: true
@@ -162,9 +173,11 @@ PanelWindow {
 
     function home() {
         const start = targets.find(t => t.place === "start");
-        if (Ui.sheet === "telemetry" && Ui.screen === screen) {
-            const s = targets.find(t => t.place === "stats");
-            if (s && rangeOf(s)) return rangeOf(s);
+        if (Ui.sheet && Ui.screen === screen) {         // Stays where the open panel belongs
+            const place = ({ telemetry: "stats", launcher: "start", search: "search", tray: "tray" })[Ui.sheet];
+            const from = targets.includes(Ui.from) ? Ui.from : targets.find(t => t.place === place);
+            const r = from?.blobbed ? rangeOf(from) : null;
+            if (r) return r;
         }
         if (Config.v.blobHome === "nothing") return null;
         if (Config.v.blobHome === "focused app") {
@@ -211,9 +224,11 @@ PanelWindow {
     }
     function hop(to) {
         // The edge facing the way it goes leads, the other catches up
-        const ahead = to.a > bl.to;
-        Spring.aim(bl, to.a, ahead ? Config.v.blobTrail : Config.v.blobLead, damping);
-        Spring.aim(br, to.b, ahead ? Config.v.blobLead : Config.v.blobTrail, damping);
+        const ahead = to.a > bl.to, lead = Config.v.blobLead, trail = Config.v.blobTrail;
+        // When what it rests on moves or grows, it goes along with the pill
+        const same = aimed && !aimed.gone && aimed.n === to.n && !to.gone;
+        Spring.aim(bl, to.a, same ? Config.v.spring : ahead ? trail : lead, damping);
+        Spring.aim(br, to.b, same ? Config.v.spring : ahead ? lead : trail, damping);
         blobSize = to.b - to.a;
         aimed = to;
         wake();
@@ -314,6 +329,8 @@ PanelWindow {
             - Math.min(Math.max((wide - blobSize) * Config.v.blobThin / 100, 0), thickness * 0.45);
         goo.blob = !aimed || size < 2 || tall < 2 ? Qt.vector4d(0, 0, 0, 0)
             : upright ? Qt.vector4d(line, mid, tall / 2, size / 2) : Qt.vector4d(mid, line, size / 2, tall / 2);
+        blobFrom = goo.blob.z > 0 ? mid - size / 2 : 0;
+        blobTo = goo.blob.z > 0 ? mid + size / 2 : 0;
         moving = busy;
     }
     FrameAnimation { running: root.moving; onTriggered: root.step(frameTime) }

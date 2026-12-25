@@ -13,6 +13,7 @@ Grid {
     spacing: Math.max(Config.v.trayGap - 6, 0)
     Target {
         id: arrow
+        place: "tray"
         bar: root.bar
         custom: true
         // Sized rather than hidden: a hidden module would not notice it appearing

@@ -53,9 +53,10 @@ qs -c slosh ipc call slosh set bounce 70
 ## Tests
 
 ```bash
-qml6 tests/schema_check.qml
+tests/all.sh                    # everything, side by side
 tests/nested.sh 2 "python3 $PWD/tests/stress.py"
 tests/nested.sh 1 "python3 $PWD/tests/mouse.py"
+qml6 tests/schema_check.qml
 ```
 
 `nested.sh` runs them in a headless KWin with that many monitors, away from your desktop.

@@ -13,6 +13,7 @@ FloatingWindow {
     minimumSize: Qt.size(760, 460)
     color: Config.v.panelColor
     onVisibleChanged: if (!visible) Ui.settings = false
+    readonly property alias marker: marker
     readonly property string query: find.input.text.trim().toLowerCase()
     readonly property var special: ({ layout: "LayoutPage", actions: "ActionsPage", custom: "CustomPage", profiles: "ProfilesPage" })
     readonly property var rows: query
@@ -25,16 +26,11 @@ FloatingWindow {
         Txt { x: 24; y: 20; text: "Slosh"; size: 22; font.weight: Font.Bold }
         Field { id: find; x: 14; y: 60; width: 172; hint: "Search settings"; live: true }
         // The blob, resting on the open page
-        Rectangle {
-            property real upper: 104 + Math.max(Schema.sections.findIndex(s => s[0] === Ui.page), 0) * 36
-            property real lower: upper + 34
-            Behavior on upper { SpringAnimation { spring: 6; damping: 0.36 } }
-            Behavior on lower { SpringAnimation { spring: 3.4; damping: 0.32 } }
+        Marker {
+            id: marker
+            at: 104 + Math.max(Schema.sections.findIndex(s => s[0] === Ui.page), 0) * 36
             visible: !root.query
             x: 14; width: 172; radius: 17
-            y: Math.min(upper, lower - 20)
-            height: Math.max(lower - upper, 20)
-            color: Config.v.cardColor
         }
         Repeater {
             model: Schema.sections

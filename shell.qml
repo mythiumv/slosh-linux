@@ -32,7 +32,7 @@ ShellRoot {
     NoticesPanel {}
     SearchPanel {}
     TrayPanel {}
-    LazyLoader { active: Ui.settings; SettingsWindow {} }
+    LazyLoader { id: settingsLoader; active: Ui.settings; SettingsWindow {} }
 
     // qs -c slosh ipc call slosh launcher
     IpcHandler {
@@ -56,6 +56,6 @@ ShellRoot {
     // Only for tests/stress.py
     LazyLoader {
         active: Quickshell.env("SLOSH_TEST") === "1"
-        component: Component { Probe { bars: everyBar } }
+        component: Component { Probe { bars: everyBar; settings: settingsLoader } }
     }
 }

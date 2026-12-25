@@ -23,6 +23,7 @@ case ${1:-} in
         plasma 'loadTemplate("org.kde.plasma.desktop.defaultPanel")' >/dev/null
         echo "Plasma's standard panel is back. Your old layout is saved in $backup."
     fi
+    [ ! -f "$target/scripts/keys.py" ] || python3 -I "$target/scripts/keys.py" off >/dev/null || true
     [ ! -f "$target/scripts/switcher.py" ] || python3 -I "$target/scripts/switcher.py" off >/dev/null || true
     rm -rf "$target" "$share/kwin/tabbox/slosh"
     rm -f "$config/autostart/slosh.desktop" "$share/applications/slosh.desktop" "$share/icons/hicolor/scalable/apps/slosh.svg"

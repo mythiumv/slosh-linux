@@ -1,0 +1,69 @@
+"""Registers Slosh's global shortcuts with KDE, which then calls it when one is pressed.
+keys.py on <super> <apps> <desktops> <search>   (each 0 or 1)
+keys.py off   gives the keys back to Plasma
+
+Keys are only taken from Plasma's panel and only the first time. After that,
+System Settings > Shortcuts > Slosh decides."""
+import json, os, shutil, subprocess, sys
+
+config = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+before = config + "/slosh/keys-before.json"
+META, SHIFT = 0x10000000, 0x02000000
+SHIFTED = "!@#$%^&*("      # KWin goes by what a key types, here on a US keyboard
+PRESENT, DEFAULT = 2, 8
+
+def call(method, signature, *args):
+    r = subprocess.run(["busctl", "--user", "--json=short", "--timeout=5", "call", "org.kde.kglobalaccel", "/kglobalaccel", "org.kde.KGlobalAccel", method, *([signature] if signature else []), *map(str, args)], capture_output=True, text=True)
+    if r.returncode: return None
+    return json.loads(r.stdout)["data"] if r.stdout.strip() else []
+def ids(*i): return [4, *i]
+def keys(list): return [len(list), *(x for k in list for x in (4, k, 0, 0, 0))]
+def holders(key):
+    found = call("globalShortcutsByKey", "(ai)(i)", 4, key, 0, 0, 0, 0)
+    return found[0] if found else []
+
+ACTIONS = [("super", "Super", [0x01000022], 0), ("search", "Search", [META | ord("S")], 3)]
+ACTIONS += [(f"app{n}", f"Pinned app {n}", [META | ord(str(n))], 1) for n in range(1, 10)]
+ACTIONS += [(f"desktop{n}", f"Go to desktop {n}", [META | SHIFT | ord(str(n)), META | ord(SHIFTED[n - 1])], 2) for n in range(1, 10)]
+
+def on(wanted):
+    saved = json.load(open(before)) if os.path.exists(before) else None
+    if saved is None:
+        os.makedirs(config + "/slosh", exist_ok=True)
+        if os.path.exists(config + "/kglobalshortcutsrc"): shutil.copy2(config + "/kglobalshortcutsrc", config + "/slosh/kglobalshortcutsrc-before")
+        saved = {"taken": {}, "done": []}
+    busy = []
+    for name, title, combos, kind in ACTIONS:
+        me = ids("slosh", name, "Slosh", title)
+        if not wanted[kind]:
+            call("setInactive", "as", *me)
+            continue
+        if name not in saved["done"]:
+            for key in combos:
+                for h in holders(key):
+                    action, component = h[0], h[2]
+                    if component == "slosh": continue
+                    if component != "plasmashell": busy.append((name, component, key)); continue
+                    other = ids(component, action, h[3], h[1])
+                    have = [k[0][0] for k in (call("shortcutKeys", "as", *other) or [[]])[0]]
+                    saved["taken"].setdefault(action, {"id": other[1:], "keys": have})
+                    call("setForeignShortcutKeys", "asa(ai)", *other, *keys([k for k in have if k not in combos]))
+            combos = [k for k in combos if (name, k) not in [(b[0], b[2]) for b in busy]]
+            saved["done"].append(name)
+        call("doRegister", "as", *me)
+        call("setShortcutKeys", "asa(ai)u", *me, *keys(combos), DEFAULT)
+        call("setShortcutKeys", "asa(ai)u", *me, *keys(combos), PRESENT)
+    with open(before, "w") as f: json.dump(saved, f, indent=1)
+    return [f"{title} ({component})" for name, component, key in busy for n, title, *_ in ACTIONS if n == name]
+
+def off():
+    for name, title, combos, kind in ACTIONS:
+        call("setInactive", "as", *ids("slosh", name, "Slosh", title))
+        call("unregister", "ss", "slosh", name)
+    if os.path.exists(before):
+        for t in json.load(open(before))["taken"].values(): call("setForeignShortcutKeys", "asa(ai)", *ids(*t["id"]), *keys(t["keys"]))
+        os.remove(before)
+    return []
+
+if __name__ == "__main__":
+    print(json.dumps(on([a == "1" for a in sys.argv[2:6]]) if sys.argv[1] == "on" else off()))

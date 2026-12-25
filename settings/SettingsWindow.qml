@@ -10,7 +10,7 @@ FloatingWindow {
     title: "Slosh settings"
     implicitWidth: 980
     implicitHeight: 700
-    minimumSize: Qt.size(760, 676)
+    minimumSize: Qt.size(760, 560)
     readonly property bool own: Config.v.ownTitlebar
     readonly property real top: own ? 48 : 0
     readonly property bool leftButtons: Config.v.titleButtons === "left"
@@ -49,21 +49,28 @@ FloatingWindow {
         width: 200; height: parent.height
         Txt { visible: !root.own; x: 24; y: 20; text: "Slosh"; size: 22; font.weight: Font.Bold }
         Field { id: find; x: 14; y: root.own ? 56 : 60; width: 172; hint: "Search settings"; live: true }
-        // The blob, resting on the open page
-        Marker {
-            id: marker
-            at: side.rows + Math.max(Schema.sections.findIndex(s => s[0] === Ui.page), 0) * 36
-            visible: !root.query
-            x: 14; width: 172; radius: 17
-        }
-        Repeater {
-            model: Schema.sections
-            Item {
-                required property var modelData
-                required property int index
-                x: 14; y: side.rows + index * 36; width: 172; height: 34
-                Txt { x: 14; anchors.verticalCenter: parent.verticalCenter; size: 13; text: parent.modelData[1]; dim: Ui.page !== parent.modelData[0] && !area.containsMouse }
-                MouseArea { id: area; anchors.fill: parent; hoverEnabled: true; onClicked: { find.input.text = ""; Ui.page = parent.modelData[0]; } }
+        // The pages, and the blob resting on the open one
+        Flickable {
+            id: menu
+            y: side.rows; width: parent.width; height: parent.height - y - 60
+            contentHeight: Schema.sections.length * 36
+            clip: contentHeight > height
+            boundsBehavior: Flickable.StopAtBounds
+            Marker {
+                id: marker
+                at: Math.max(Schema.sections.findIndex(s => s[0] === Ui.page), 0) * 36
+                visible: !root.query
+                x: 14; width: 172; radius: 17
+            }
+            Repeater {
+                model: Schema.sections
+                Item {
+                    required property var modelData
+                    required property int index
+                    x: 14; y: index * 36; width: 172; height: 34
+                    Txt { x: 14; anchors.verticalCenter: parent.verticalCenter; size: 13; text: parent.modelData[1]; dim: Ui.page !== parent.modelData[0] && !area.containsMouse }
+                    MouseArea { id: area; anchors.fill: parent; hoverEnabled: true; onClicked: { find.input.text = ""; Ui.page = parent.modelData[0]; } }
+                }
             }
         }
         Btn { x: 14; anchors.bottom: parent.bottom; anchors.bottomMargin: 16; text: "Undo"; icon: "edit-undo-symbolic"; usable: Config.canUndo; onClicked: Config.undo() }

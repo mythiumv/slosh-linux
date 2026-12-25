@@ -101,6 +101,7 @@ Grid {
         Config.set("pinned", order.join(","));
     }
 
+    Component { id: everything; TM.TasksModel { groupMode: TM.TasksModel.GroupDisabled; filterHidden: false } }
     TM.TasksModel {
         id: tm
         // Pins set before the model is ready come out in the wrong order
@@ -116,6 +117,14 @@ Grid {
         filterByScreen: Config.v.thisScreen
         screenGeometry: Qt.rect(root.bar.screen.x, root.bar.screen.y, root.bar.screen.width, root.bar.screen.height)
         filterHidden: false
+    }
+    Connections {
+        target: Hotkeys
+        enabled: root.bar.screen === Quickshell.screens[0]
+        function onApp(number) {
+            const id = root.idOf(root.pins[number - 1] ?? "");
+            for (let i = 0; id && i < tasks.count; i++) if (tasks.itemAt(i)?.app === id) { tasks.itemAt(i).call(); return; }
+        }
     }
     Repeater {
         id: tasks
@@ -157,6 +166,35 @@ Grid {
                 } else if (active) tm.requestToggleMinimized(at());
                 else tm.requestActivate(at());
             }
+            function pids() {
+                const all = windows > 1 ? Array.from({ length: windows }, (_, i) => at(i)) : [at()];
+                return all.map(i => tm.data(i, TM.AbstractTasksModel.AppPid)).filter((p, i, l) => p > 1 && l.indexOf(p) === i);
+            }
+            // Windows of other apps on any desktop, which may have been started from this one
+            function others() {
+                const all = everything.createObject(root), mine = pids(), out = [];
+                for (let i = 0; i < all.count; i++) {
+                    const at = all.index(i, 0), id = root.idOf(String(all.data(at, TM.AbstractTasksModel.LauncherUrlWithoutIcon) ?? "")) || all.data(at, TM.AbstractTasksModel.AppId);
+                    const pid = all.data(at, TM.AbstractTasksModel.AppPid);
+                    if (pid > 1 && id !== app && !mine.includes(pid) && !out.includes(pid)) out.push(pid);
+                }
+                all.destroy();
+                return out;
+            }
+            function endTask() { Quickshell.execDetached(["python3", "-I", Quickshell.shellPath("scripts/endtask.py")].concat(pids().map(String), "not", others().map(String))); }
+            // Some apps answer Close by going to the tray. With no way to hide on
+            // Wayland they minimize, and are then as good as closed.
+            property bool asked: false
+            property bool tucked: false
+            readonly property bool small: model.IsMinimized === true
+            onSmallChanged: if (!small) tucked = false; else if (asked) tucked = true
+            Timer { id: answer; interval: 1500; onTriggered: { if (task.asked && task.small) task.tucked = true; task.asked = false; } }
+            function close() { asked = true; answer.restart(); tm.requestClose(at()); }
+            // What Super and a number does
+            function call() {
+                if (launcher) { const e = DesktopEntries.byId(app); if (e) Launch.open(e); else tm.requestActivate(at()); }
+                else activate();
+            }
             function menu() {
                 const list = [], pinned = root.pins.includes("applications:" + app + ".desktop");
                 if (windows > 1) for (let i = 0; i < windows; i++) {
@@ -166,7 +204,8 @@ Grid {
                 if (list.length) list.push({});
                 const entry = DesktopEntries.byId(app);
                 for (const a of entry?.actions ?? []) list.push({ text: a.name, icon: "arrow-right-symbolic", run: () => Launch.open(a, entry) });
-                list.push({ text: "New window", icon: "window-new-symbolic", run: () => tm.requestNewInstance(at()) });
+                // Most apps bring one of their own
+                if (!(entry?.actions ?? []).some(a => /new.?(empty.?)?window/i.test(a.id + " " + a.name))) list.push({ text: "New window", icon: "window-new-symbolic", run: () => tm.requestNewInstance(at()) });
                 if (app) list.push({ text: pinned ? "Unpin" : "Pin", icon: "window-pin-symbolic", run: () => root.setPinned(app, !pinned) });
                 if (windows) {
                     list.push({});
@@ -176,7 +215,8 @@ Grid {
                         for (let i = 0; Desktops.count > 1 && i < Desktops.count; i++) if (i !== Desktops.current)
                             list.push({ text: "Move to " + Desktops.names[i], icon: "virtual-desktops-symbolic", run: () => tm.requestVirtualDesktops(at(), [Desktops.ids[i]]) });
                     }
-                    list.push({ text: windows > 1 ? "Close all" : "Close", icon: "window-close-symbolic", run: () => tm.requestClose(at()) });
+                    list.push({ text: "End Task", icon: "process-stop-symbolic", danger: true, run: endTask });
+                    list.push({ text: windows > 1 ? "Close all" : "Close", icon: "window-close-symbolic", run: close });
                 }
                 list.push({}, { text: "Slosh settings", icon: "configure-symbolic", run: () => Ui.openSettings("apps") });
                 Ui.openMenu(list, root.bar, middle());
@@ -206,7 +246,7 @@ Grid {
             Rectangle {
                 readonly property bool line: Config.v.indicator === "line"
                 readonly property real long: line ? (task.active ? 18 : 10) : task.windows > 1 ? 9 : 4
-                visible: Config.v.indicator !== "none" && task.windows > 0
+                visible: Config.v.indicator !== "none" && task.windows > 0 && !task.tucked
                 width: root.bar.upright ? 3 : long
                 height: root.bar.upright ? long : 3
                 radius: 1.5

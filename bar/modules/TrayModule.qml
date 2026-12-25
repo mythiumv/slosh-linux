@@ -45,14 +45,7 @@ Grid {
             height: Config.v.trayIconSize + 8
             onGesture: name => {
                 if (name === "ctrl") Tray.swap(modelData);
-                else if (Tray.use(modelData, name)) menu.open();
-            }
-            QsMenuAnchor {
-                id: menu
-                menu: modelData.menu
-                anchor.item: parent
-                anchor.edges: root.bar.edge === "bottom" ? Edges.Top : root.bar.edge === "top" ? Edges.Bottom : root.bar.edge === "left" ? Edges.Right : Edges.Left
-                anchor.gravity: anchor.edges
+                else if (Tray.use(modelData, name)) Ui.openTrayMenu(modelData.menu, bar, middle());
             }
             TrayIcon { anchors.centerIn: parent; source: parent.modelData.icon; size: Config.v.trayIconSize; scale: parent.grow }
         }

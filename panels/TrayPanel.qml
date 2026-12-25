@@ -48,13 +48,6 @@ Sheet {
                     Txt { id: label; anchors.centerIn: parent; text: parent.name; width: Math.min(implicitWidth, 360) }
                 }
                 readonly property Springy press: Springy { to: area.pressed ? 0.86 : 1; enabled: Config.v.animations }
-                QsMenuAnchor {
-                    id: menu
-                    menu: spot.modelData.menu
-                    anchor.item: spot
-                    anchor.edges: Edges.Top
-                    anchor.gravity: Edges.Top
-                }
                 MouseArea {
                     id: area
                     anchors.fill: parent
@@ -65,7 +58,7 @@ Sheet {
                         const item = spot.modelData;
                         if (e.button === Qt.LeftButton && e.modifiers & Qt.ControlModifier) { Tray.swap(item); return; }
                         const name = e.button === Qt.LeftButton ? "left" : e.button === Qt.MiddleButton ? "middle" : "right";
-                        if (Tray.use(item, name)) menu.open();
+                        if (Tray.use(item, name)) { const p = spot.mapToItem(null, spot.width / 2, spot.height / 2); Ui.openTrayMenu(item.menu, null, root.upright ? p.y : p.x); }
                         else if (name === "left") Ui.sheet = "";
                     }
                 }

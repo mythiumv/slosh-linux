@@ -6,7 +6,7 @@
 const sections = [
     ["look", "Look"], ["motion", "Blob & motion"], ["layout", "Layout"], ["bar", "Bar"],
     ["apps", "Apps"], ["media", "Now playing"], ["stats", "Telemetry"], ["clock", "Clock & weather"],
-    ["system", "Tray & alerts"], ["quick", "Quick settings"], ["switcher", "Alt+Tab"], ["actions", "Actions"], ["custom", "Custom modules"], ["profiles", "Profiles"]
+    ["system", "Tray & alerts"], ["quick", "Quick settings"], ["switcher", "Alt+Tab"], ["keys", "Shortcuts"], ["actions", "Actions"], ["custom", "Custom modules"], ["profiles", "Profiles"]
 ];
 
 const S = [];
@@ -232,6 +232,17 @@ add("switcher", "Window switcher", [
     bool("switcherNames", "Window names", true),
     bool("switcherPeek", "Show the chosen window behind it", false, "Hides everything else while you hold Alt, the bar too"),
     bool("switcherClose", "Close windows from it", true, "With its cross, a middle click or Delete")
+]);
+
+add("keys", "Super key", [
+    bool("superKeys", "Super shortcuts", true, "Other keys can be set in System Settings > Shortcuts > Slosh. Off gives them back to Plasma"),
+    choice("superAlone", "Super opens", "search", ["search", "launcher", "quick settings", "nothing"]),
+    bool("superSearch", "Super+S searches", true),
+    bool("superApps", "Super+1 to 9 for pinned apps", true, "Opens the app, or brings its window to the front"),
+    bool("superDesktops", "Super+Shift+1 to 9 for desktops", true)
+]);
+add("keys", "Virtual desktops", [
+    int("desktopCount", "How many", 0, 0, 9, "", "0 leaves them as they are in Plasma")
 ]);
 
 const actionNames = ["nothing", "launcher", "settings", "telemetry", "quick settings", "play or pause", "next song", "previous song",

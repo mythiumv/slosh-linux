@@ -10,6 +10,7 @@ Singleton {
     property var screen: null
     property real along: 0          // Middle of the place it opened from
     property var menu: []
+    property var trayMenu: null     // A tray icon's menu, shown instead of `menu`
     property var asking: null       // The bar item being clicked right now
     property var from: null         // The one the open sheet belongs to; the blob stays there
 
@@ -22,8 +23,17 @@ Singleton {
     }
     function openMenu(items, bar, at) {
         menu = items;
+        trayMenu = null;
         sheet = "";
         toggle("menu", bar, at);
+    }
+    // For an icon on a bar, or in the tray popup whose place the blob keeps
+    function openTrayMenu(handle, bar, at) {
+        const was = from, there = screen;
+        trayMenu = handle;
+        sheet = "";
+        toggle("menu", bar, at);
+        if (!bar) { screen = there; from = was; }
     }
     function reopen() { Qt.callLater(() => { settings = false; Qt.callLater(() => settings = true); }); }
     function openSettings(where) {

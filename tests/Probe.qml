@@ -10,6 +10,7 @@ Scope {
     id: root
     required property var bars
     property var quick: null
+    property var menu: null
     property var settings: null         // The settings window's loader
     readonly property var bar: bars.instances[0] ?? null
     // Samples what is drawn on every frame, to see motion instead of only its end
@@ -40,6 +41,9 @@ Scope {
             for (const id in q.plan.spots) { const s = q.plan.spots[id]; out[id] = [o.x + s.x + s.w / 2, o.y + s.y + s.h / 2, s.w, s.h, Quick.items[id].on ?? false, Quick.items[id].value ?? 0]; }
             return JSON.stringify({ spots: out, order: q.order, saved: Quick.shown, spare: Quick.spare, editing: q.editing, x: o.x, y: o.y, w: q.room, tall: q.tall, ran: Quick.ran, awake: Quick.awake, night: Quick.night });
         }
+        function menu(): string { const m = root.menu; return JSON.stringify(m.rows.map(r => [r.entry ? r.entry.text : r.text ?? "", r.entry ? [r.entry.enabled, r.entry.checkState, r.entry.hasChildren] : null])); }
+        function task(name: string): string { const t = root.bar.targets.find(t => t.drags && t.width > 0 && (t.model?.display ?? "").includes(name)); return JSON.stringify(t ? { at: t.middle(), windows: t.windows, small: t.small, tucked: t.tucked, active: t.active, pids: t.pids(), others: t.others() } : null); }
+        function desktops(): string { return JSON.stringify([Desktops.current, Desktops.count]); }
         function idle(): string { return JSON.stringify(idle.isIdle); }
         function page(): string { return Ui.page; }
         function blob(): string { return JSON.stringify([root.bar.blobFrom, root.bar.blobTo]); }

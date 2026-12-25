@@ -82,6 +82,7 @@ Sheet {
                     const list = [{ text: "Open", icon: "arrow-right-symbolic", run: () => Launch.open(entry) },
                         { text: on ? "Unpin" : "Pin to bar", icon: "window-pin-symbolic", run: () => Config.set("pinned", (on ? pins.filter(p => p !== id) : pins.concat([id])).join(",")) }];
                     Ui.menu = list;
+                    Ui.trayMenu = null;
                     Ui.sheet = "menu";
                 }
             }

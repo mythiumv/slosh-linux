@@ -29,7 +29,7 @@ ShellRoot {
     }
     LauncherPanel {}
     TelemetryPanel {}
-    MenuPanel {}
+    MenuPanel { id: menuPanel }
     NoticesPanel {}
     SearchPanel {}
     TrayPanel {}
@@ -37,6 +37,7 @@ ShellRoot {
     // Starts these with the bar
     readonly property bool vibrance: Vibrance.ok
     readonly property string switcher: Switcher.state
+    readonly property var keys: Hotkeys.busy
     LazyLoader { id: settingsLoader; active: Ui.settings; SettingsWindow {} }
 
     // qs -c slosh ipc call slosh launcher
@@ -67,6 +68,6 @@ ShellRoot {
     // Only for tests/stress.py
     LazyLoader {
         active: Quickshell.env("SLOSH_TEST") === "1"
-        component: Component { Probe { bars: everyBar; settings: settingsLoader; quick: quickPanel } }
+        component: Component { Probe { bars: everyBar; settings: settingsLoader; quick: quickPanel; menu: menuPanel } }
     }
 }

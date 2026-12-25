@@ -185,7 +185,7 @@ try:
 
         for i in range(12):
             call("slosh", rnd.choice(["launcher", "telemetry", "settings", "close"]))
-        for p in ("look", "motion", "layout", "bar", "apps", "media", "stats", "clock", "system", "quick", "switcher", "actions", "custom", "profiles", "nope"):
+        for p in ("look", "motion", "layout", "bar", "apps", "media", "stats", "clock", "system", "quick", "switcher", "keys", "actions", "custom", "profiles", "nope"):
             call("slosh", "page", p)
         call("slosh", "close")
         time.sleep(0.8)

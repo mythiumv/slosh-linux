@@ -32,7 +32,7 @@ for n in (9, 10, 15, 20):
     ok(f"{n} quick presses", now["name"] == was["name"] and now["playing"] == (was["playing"] != bool(n % 2)), (was, now))
 for i in range(6): press("next song", wait=40); press(wait=40); press(wait=40)
 time.sleep(1.8); ok("skipping and pausing at once", media()["name"] == "Beta" and media()["playing"] and media()["title"] == "Song B 7", (media(), calls()[-20:])); end(p)
-bad = [l.strip() for l in open(S + "/mouse.txt") if ("WARN" in l or "ERROR" in l) and not any(x in l for x in ("built against", "portal", "pipewire", "Could not load icon"))]
+bad = [l.strip() for l in open(S + "/mouse.txt") if ("WARN" in l or "ERROR" in l) and not any(x in l for x in ("built against", "portal", "pipewire", "org.bluez", "Could not load icon"))]
 ok("no warnings", not bad, bad[:8])
 q.terminate(); w.kill(); rat.kill()
 sys.exit(bool(failures))

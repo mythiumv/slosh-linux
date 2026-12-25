@@ -47,7 +47,7 @@ ok("unpinning what is dragged", sorted(pins()) == ["b", "c"] and st()["aimed"] i
 pin("abcd"); call("slosh", "set", "edge", '"left"'); time.sleep(1.5); upright = True; LINE = 30
 drag("a", where("c") + 4); ok("works on a side bar", order().replace("*", "") == "bcad", order())
 before = pins(); mouse(" ".join(f"{go(where(c))} w 30 d 272 {go(300 + i * 90)} u 272" for i, c in enumerate("abcdabcd")) + " w 1200"); ok("frantic dragging", sorted(pins()) == list("abcd") and pins() == order().replace("*", ""), (pins(), order()))
-bad = sorted({re.sub(r"\x1b\[[0-9;]*m", "", l).strip() for l in open(S + "/mouse.txt") if ("WARN" in l or "ERROR" in l) and not re.search("built against|portal|pipewire|Could not load icon|systemd version", l, re.I)})
+bad = sorted({re.sub(r"\x1b\[[0-9;]*m", "", l).strip() for l in open(S + "/mouse.txt") if ("WARN" in l or "ERROR" in l) and not re.search("built against|portal|pipewire|org.bluez|Could not load icon|systemd version", l, re.I)})
 ok("no warnings", not bad, bad[:8])
 for p in wins: p.kill()
 q.terminate(); w.kill(); rat.kill()

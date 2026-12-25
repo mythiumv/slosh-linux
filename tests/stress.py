@@ -163,7 +163,7 @@ try:
         check("import refuses commands", call("probe", "raw", '{"values":{"edge":"top","custom":[{"name":"x","command":"touch %s/pwned"}],"monitorApp":"x"}}' % cfg) == "true"
               and call("slosh", "get", "custom") == "[]")
 
-        names = ["start", "search", "tasks", "desktops", "title", "media", "visualizer", "stats", "weather", "tray", "volume",
+        names = ["start", "search", "tasks", "desktops", "title", "media", "visualizer", "stats", "weather", "tray", "player", "quick", "volume",
                  "battery", "clock", "settings"]
         for i in range(20):
             l = {s: [rnd.choices(names, k=rnd.randrange(0, 4)) for _ in range(rnd.randrange(0, 3))] for s in ("start", "center", "end")}
@@ -185,7 +185,7 @@ try:
 
         for i in range(12):
             call("slosh", rnd.choice(["launcher", "telemetry", "settings", "close"]))
-        for p in ("look", "motion", "layout", "bar", "apps", "media", "stats", "clock", "system", "actions", "custom", "profiles", "nope"):
+        for p in ("look", "motion", "layout", "bar", "apps", "media", "stats", "clock", "system", "quick", "actions", "custom", "profiles", "nope"):
             call("slosh", "page", p)
         call("slosh", "close")
         time.sleep(0.8)
@@ -298,7 +298,7 @@ check("no helper left running", helper and not any(os.path.exists(f"/proc/{p}") 
 log = re.sub(r"\x1b\[[0-9;]*m", "", open(f"{cfg}/log.txt").read())
 seen = {}
 for line in log.splitlines():
-    if re.search(r"WARN|ERROR", line) and not re.search(r"built against|host portal|could not be read|connect pipewire context", line):
+    if re.search(r"WARN|ERROR", line) and not re.search(r"built against|host portal|org.bluez|could not be read|connect pipewire context", line):
         seen[line.strip()] = seen.get(line.strip(), 0) + 1
 check("no warnings", not seen)
 for line, count in sorted(seen.items(), key=lambda x: -x[1])[:25]:

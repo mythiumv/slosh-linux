@@ -6,7 +6,7 @@
 const sections = [
     ["look", "Look"], ["motion", "Blob & motion"], ["layout", "Layout"], ["bar", "Bar"],
     ["apps", "Apps"], ["media", "Now playing"], ["stats", "Telemetry"], ["clock", "Clock & weather"],
-    ["system", "Tray & alerts"], ["actions", "Actions"], ["custom", "Custom modules"], ["profiles", "Profiles"]
+    ["system", "Tray & alerts"], ["quick", "Quick settings"], ["actions", "Actions"], ["custom", "Custom modules"], ["profiles", "Profiles"]
 ];
 
 const S = [];
@@ -211,10 +211,20 @@ add("system", "Notifications", [
 add("system", "Sound", [
     int("volumeStep", "Volume step", 5, 1, 20, "%"),
     int("volumeMax", "Highest volume", 100, 50, 150, "%"),
-    bool("volumeText", "Show percentage", true)
+    bool("volumeText", "Show percentage", true, "On the Volume module, which you can add under Layout")
 ]);
 
-const actionNames = ["nothing", "launcher", "settings", "telemetry", "play or pause", "next song", "previous song",
+add("quick", "Popup", [
+    text("quickItems", "Shows", "volume,brightness,network,bluetooth,night,quiet,awake,power", "The plus button in the popup changes this too"),
+    int("quickWidth", "Width", 340, 260, 700, "px"),
+    int("quickColumns", "Columns", 2, 1, 4),
+    bool("quickNotes", "Second line", true)
+]);
+add("quick", "Screen", [
+    int("vibrance", "Digital vibrance", 50, 0, 100, "%", "NVIDIA cards. 50 is the normal picture, 100 the strongest, 0 gray")
+]);
+
+const actionNames = ["nothing", "launcher", "settings", "telemetry", "quick settings", "play or pause", "next song", "previous song",
     "open player", "volume up", "volume down", "mute", "next desktop", "previous desktop", "overview",
     "show desktop", "krunner", "search", "lock screen", "task manager", "sound settings", "command"];
 
@@ -226,6 +236,7 @@ const actionPlaces = {
     media: { left: "open player", middle: "play or pause", right: "nothing", up: "volume up", down: "volume down" },
     visualizer: { left: "play or pause", middle: "nothing", right: "nothing", up: "volume up", down: "volume down" },
     stats: { left: "telemetry", middle: "task manager", right: "settings", up: "volume up", down: "volume down" },
+    quick: { left: "quick settings", middle: "mute", right: "settings", up: "volume up", down: "volume down" },
     volume: { left: "mute", middle: "nothing", right: "sound settings", up: "volume up", down: "volume down" },
     clock: { left: "nothing", middle: "nothing", right: "settings", up: "nothing", down: "nothing" },
     weather: { left: "nothing", middle: "nothing", right: "settings", up: "nothing", down: "nothing" },
@@ -236,12 +247,12 @@ const gestures = [["left", "Click"], ["middle", "Middle click"], ["right", "Righ
 
 const modules = [["start", "Start"], ["search", "Search"], ["tasks", "Apps"], ["desktops", "Desktop dots"],
     ["title", "Window title"], ["media", "Now playing"], ["visualizer", "Visualizer"], ["stats", "Telemetry"],
-    ["weather", "Weather"], ["tray", "Tray"], ["player", "Player button"], ["volume", "Volume"], ["battery", "Battery"], ["clock", "Clock"],
+    ["weather", "Weather"], ["tray", "Tray"], ["player", "Player button"], ["quick", "Quick settings"], ["volume", "Volume"], ["battery", "Battery"], ["clock", "Clock"],
     ["settings", "Settings"]];
 
 // Values without a plain control of their own
 const extra = {
-    layout: { start: [["start"], ["search", "tasks", "desktops"]], center: [["media"]], end: [["stats"], ["tray", "player", "volume", "clock"]] },
+    layout: { start: [["start"], ["search", "tasks", "desktops"]], center: [["media"]], end: [["stats"], ["tray", "player", "quick", "clock"]] },
     actions: {},
     custom: []
 };

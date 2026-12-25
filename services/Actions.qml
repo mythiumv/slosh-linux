@@ -25,6 +25,7 @@ Singleton {
         case "launcher": Ui.toggle("launcher", bar, along); break;
         case "settings": Ui.openSettings(); break;
         case "telemetry": Ui.toggle("telemetry", bar, along); break;
+        case "quick settings": Ui.toggle("quick", bar, along); break;
         case "play or pause": Media.toggle(); break;
         case "next song": Media.next(); break;
         case "previous song": Media.previous(); break;

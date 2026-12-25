@@ -30,7 +30,7 @@ mouse("m 1600 700 w 1200"); s = st(); ok("also with the cursor elsewhere", s["ai
 call("slosh", "close"); time.sleep(.5)
 # Settings
 call("slosh", "settings"); time.sleep(2); shot("m-settings")
-ORDER = "look motion layout bar apps media stats clock system actions custom profiles".split()
+ORDER = "look motion layout bar apps media stats clock system quick actions custom profiles".split()
 for a, b in (("look", "clock"), ("clock", "look"), ("look", "motion"), ("motion", "look"), ("layout", "bar"), ("bar", "profiles"), ("profiles", "look")):
     call("slosh", "page", a); time.sleep(1.5); call("probe", "record"); call("slosh", "page", b); time.sleep(1.5); f = recorded()
     m = [s["menu"] for s in f]; dt = [q["t"] - p["t"] for p, q in zip(f, f[1:])]

@@ -6,6 +6,7 @@ import Quickshell.Io
 import qs.core
 import qs.bar
 import qs.panels
+import qs.services
 import qs.settings
 import qs.tests
 
@@ -32,6 +33,8 @@ ShellRoot {
     NoticesPanel {}
     SearchPanel {}
     TrayPanel {}
+    QuickPanel { id: quickPanel }
+    readonly property bool vibrance: Vibrance.ok     // Starts it with the bar
     LazyLoader { id: settingsLoader; active: Ui.settings; SettingsWindow {} }
 
     // qs -c slosh ipc call slosh launcher
@@ -39,6 +42,10 @@ ShellRoot {
         target: "slosh"
         function launcher(): void { Ui.toggle("launcher", null, 0); }
         function search(): void { Ui.toggle("search", null, 0); }
+        function quick(): void { Ui.toggle("quick", null, 0); }
+        // Anything in quick settings: press night, slide volume 40
+        function press(item: string): string { const i = Quick.items[item]; if (!i?.there) return "Not here: " + item; i.press(); return item; }
+        function slide(item: string, percent: int): string { const i = Quick.items[item]; if (!i?.there || !i.slider) return "Not here: " + item; i.slide(Math.max(0, Math.min(percent, 100)) / 100); return item; }
         function telemetry(): void { Ui.toggle("telemetry", null, 0); }
         function settings(): void { Ui.openSettings(); }
         function page(name: string): void { Ui.openSettings(name); }
@@ -56,6 +63,6 @@ ShellRoot {
     // Only for tests/stress.py
     LazyLoader {
         active: Quickshell.env("SLOSH_TEST") === "1"
-        component: Component { Probe { bars: everyBar; settings: settingsLoader } }
+        component: Component { Probe { bars: everyBar; settings: settingsLoader; quick: quickPanel } }
     }
 }

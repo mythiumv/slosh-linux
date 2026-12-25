@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Wayland
 import qs.core
 import qs.services
 
@@ -8,6 +9,7 @@ import qs.services
 Scope {
     id: root
     required property var bars
+    property var quick: null
     property var settings: null         // The settings window's loader
     readonly property var bar: bars.instances[0] ?? null
     // Samples what is drawn on every frame, to see motion instead of only its end
@@ -23,6 +25,7 @@ Scope {
             apps: b.targets.filter(t => t.drags && t.width > 0).map(x).sort((a, b) => a - b), blob: [b.bl.x, b.br.x], drawn: [b.lastBlob?.x, b.lastBlob?.z],
             menu: menu ? [menu.y, menu.height] : null };
     }
+    IdleMonitor { id: idle; timeout: 1; respectInhibitors: true }
     FrameAnimation { id: recorder; onTriggered: root.frames.push(root.sample()) }
     IpcHandler {
         target: "probe"
@@ -31,6 +34,13 @@ Scope {
         function media(): string { const p = Media.player; return JSON.stringify(p ? { name: p.identity, playing: Media.playing, title: Media.title, on: Media.on } : null); }
         function buttons(): string { return JSON.stringify(root.bar.targets.filter(t => t.width === 32 && t.custom && t.modelData).map(t => [t.modelData[1], t.middle()])); }
         function window(): string { const w = root.settings?.item; return JSON.stringify(w ? { w: w.width, h: w.height, big: w.maximized, small: w.minimized } : null); }
+        // Middle and size of everything in quick settings, on the screen
+        function tiles(): string {
+            const q = root.quick, o = q.body.mapToItem(null, 0, 0), out = {};
+            for (const id in q.plan.spots) { const s = q.plan.spots[id]; out[id] = [o.x + s.x + s.w / 2, o.y + s.y + s.h / 2, s.w, s.h, Quick.items[id].on ?? false, Quick.items[id].value ?? 0]; }
+            return JSON.stringify({ spots: out, order: q.order, saved: Quick.shown, spare: Quick.spare, editing: q.editing, x: o.x, y: o.y, w: q.room, tall: q.tall, ran: Quick.ran, awake: Quick.awake, night: Quick.night });
+        }
+        function idle(): string { return JSON.stringify(idle.isIdle); }
         function page(): string { return Ui.page; }
         function blob(): string { return JSON.stringify([root.bar.blobFrom, root.bar.blobTo]); }
         function places(): string { return JSON.stringify(root.bar.targets.map(t => t.place)); }

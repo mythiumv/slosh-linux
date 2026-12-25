@@ -6,6 +6,8 @@ The Slosh bar rebuilt for KDE Plasma 6 on Wayland, with [Quickshell](https://qui
 - **Pills** for Start, apps, now playing, telemetry, tray, sound and clock, on any screen edge
 - **Launcher, telemetry panel** with graphs, and your own **command modules**
 - **A Material Design 3 search bar** for apps, files, Slosh settings, sums and the web, with results in Slosh's own look
+- **Quick settings** for volume, brightness, night light, power mode and more. The plus button adds, removes and reorders them
+- **Digital vibrance** for NVIDIA cards, also on Wayland
 - **A tray** that tucks its icons behind an arrow, and a button that hides the miniplayer
 - **Hold and drag** an app to rearrange it; pins remember their order
 - **A settings window** with search, undo, themes, motion presets, a layout editor and profiles. Every change shows at once
@@ -29,7 +31,7 @@ Slosh reserves its own space next to Plasma's panel. `./install.sh --replace-pan
 | Apps | Focus, minimize, next window | New window | Menu | |
 | Song | Open player | Play or pause | | Volume |
 | Telemetry | Panel | Task manager | Settings | Volume |
-| Volume | Mute | | Sound settings | Volume |
+| Quick settings | Popup | Mute | Settings | Volume |
 
 Everything except the app and tray icons can be changed under **Settings > Actions**.
 
@@ -38,6 +40,9 @@ For keyboard shortcuts, bind these commands in Plasma's shortcut settings:
 ```bash
 qs -c slosh ipc call slosh launcher
 qs -c slosh ipc call slosh settings
+qs -c slosh ipc call slosh quick
+qs -c slosh ipc call slosh press night          # or quiet, awake, power, volume (mutes)...
+qs -c slosh ipc call slosh slide brightness 60  # or volume, microphone, vibrance
 qs -c slosh ipc call slosh profile "my profile"
 qs -c slosh ipc call slosh set bounce 70
 ```
@@ -47,6 +52,7 @@ qs -c slosh ipc call slosh set bounce 70
 - Settings live in `~/.config/slosh/config.json`. You can edit it by hand while Slosh runs; only what differs from the defaults is in there.
 - Importing a shared profile never brings its commands along.
 - Weather is off until you enter a city. The name then goes to open-meteo.com.
+- Digital vibrance talks to the NVIDIA driver directly. Slosh sets it again after a restart. A driver update may break it until Slosh catches up; it then turns itself off.
 - GPU readings support NVIDIA and AMD.
 - Needs KWin for the window list. Other compositors are not supported yet.
 

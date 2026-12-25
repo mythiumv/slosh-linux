@@ -67,14 +67,14 @@ if part("rest"):
     call("slosh", "close"); time.sleep(1.8); sound("songs and players change while everything moves")
     was = media(); call("probe", "fire", "media", "middle"); time.sleep(.5); now = media(); ok("the button still works after that", was["name"] == now["name"] and was["playing"] != now["playing"], (was, now))
     # Settings
-    ORDER = "look motion layout bar apps media stats clock system actions custom profiles".split()
+    ORDER = "look motion layout bar apps media stats clock system quick actions custom profiles".split()
     call("slosh", "settings"); time.sleep(1.5)
     for name, way in (("down", ORDER), ("up", ORDER[::-1]), ("in any order", [rnd.choice(ORDER) for _ in range(30)])):
         call("probe", "record")
         for p in way: call("slosh", "page", p)
         time.sleep(1); f = recorded(); goal = 100 + ORDER.index(way[-1]) * 36; m = f[-1]["menu"]; dt = max(b["t"] - a["t"] for a, b in zip(f, f[1:]))
         low, high = min(s["menu"][0] for s in f), max(sum(s["menu"]) for s in f)
-        ok(f"settings pages {name}", abs(m[0] - goal) < 1 and abs(m[1] - 34) < 1 and low > 90 and high < 100 + 11 * 36 + 44 and dt < 60, (m, goal, low, high, dt))
+        ok(f"settings pages {name}", abs(m[0] - goal) < 1 and abs(m[1] - 34) < 1 and low > 90 and high < 100 + 12 * 36 + 44 and dt < 60, (m, goal, low, high, dt))
     call("slosh", "close")
 # Pins
 if part("pins"):
@@ -85,7 +85,7 @@ if part("pins"):
     call("slosh", "set", "appTitles", "true"); time.sleep(1); shot("c-titles"); sound("  with window titles"); call("slosh", "set", "appTitles", "false")
     for n in range(8): call("slosh", "set", "pinned", json.dumps(",".join(apps[:rnd.randrange(1, 14)]))); click(x, Y)
     call("slosh", "close"); call("slosh", "set", "pinned", '"firefox,org.kde.dolphin"'); time.sleep(1); sound("pins changed while search opens")
-bad = sorted({re.sub(r"\x1b\[[0-9;]*m", "", l).strip() for l in open(S + "/mouse.txt") if ("WARN" in l or "ERROR" in l) and not re.search("built against|portal|pipewire|Could not load icon|Unable to create pixmap for tray icon", l, re.I)})
+bad = sorted({re.sub(r"\x1b\[[0-9;]*m", "", l).strip() for l in open(S + "/mouse.txt") if ("WARN" in l or "ERROR" in l) and not re.search("built against|portal|pipewire|org.bluez|Could not load icon|Unable to create pixmap for tray icon", l, re.I)})
 ok("no warnings", not bad, bad[:8])
 q.terminate(); w.kill(); rat.kill(); icons.kill(); band.kill()
 sys.exit(bool(failures))

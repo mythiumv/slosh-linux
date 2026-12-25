@@ -43,7 +43,7 @@ for e in ("left", "top"):
     call("slosh", "set", "edge", json.dumps(e)); time.sleep(1.2); call("slosh", "search"); time.sleep(.7)
     typed("fire"); shot("s-" + e); r = res(); ok(f"typing works on the {e} edge", r["query"] == "fire", r); call("slosh", "close"); time.sleep(.4)
 import re
-bad = sorted({re.sub(r"\x1b\[[0-9;]*m", "", l).strip() for l in open(S + "/mouse.txt") if ("WARN" in l or "ERROR" in l) and not re.search("built against|portal|pipewire|Could not load icon", l, re.I)})
+bad = sorted({re.sub(r"\x1b\[[0-9;]*m", "", l).strip() for l in open(S + "/mouse.txt") if ("WARN" in l or "ERROR" in l) and not re.search("built against|portal|pipewire|org.bluez|Could not load icon", l, re.I)})
 ok("no warnings", not bad, bad[:8])
 q.terminate(); w.kill(); rat.kill()
 sys.exit(bool(failures))

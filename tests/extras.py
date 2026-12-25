@@ -35,7 +35,7 @@ click(at, Y); ok("and brings it back", any(p["shown"] for p in st()["pills"] if 
 click(where("Hide player"), Y, wait=100); time.sleep(.6); saved = json.load(open(S + "/cfg/config.json")); ok("it is remembered", saved["values"].get("mediaHidden") is True, saved)
 song.kill(); time.sleep(1); ok("no song, no button", where("player") is None, where("player"))
 call("slosh", "set", "bounce", "33"); ok("a setting is saved at once", (time.sleep(.1), json.load(open(S + "/cfg/config.json")))[1]["values"].get("bounce") == 33)
-bad = sorted({re.sub(r"\x1b\[[0-9;]*m", "", l).strip() for l in open(S + "/mouse.txt") if ("WARN" in l or "ERROR" in l) and not re.search("built against|portal|pipewire|Could not load icon|Unable to create pixmap for tray icon", l, re.I)})
+bad = sorted({re.sub(r"\x1b\[[0-9;]*m", "", l).strip() for l in open(S + "/mouse.txt") if ("WARN" in l or "ERROR" in l) and not re.search("built against|portal|pipewire|org.bluez|Could not load icon|Unable to create pixmap for tray icon", l, re.I)})
 ok("no warnings", not bad, bad[:8])
 q.terminate(); w.kill(); rat.kill()
 sys.exit(bool(failures))

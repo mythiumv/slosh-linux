@@ -43,6 +43,7 @@ PanelWindow {
     WlrLayershell.exclusionMode: Config.v.hide === "always" ? ExclusionMode.Normal : ExclusionMode.Ignore
 
     mask: Region { item: hit }
+    IdleInhibitor { window: root; enabled: Quick.awake }
     BackgroundEffect.blurRegion: Config.v.blur && Config.v.pillOpacity < 1 ? blurred : null
     Region { id: blurred; regions: blurPieces.instances }
     Variants {
@@ -171,11 +172,17 @@ PanelWindow {
     property bool homeIsStart: true
     property var flight: null
 
+    readonly property var sheetPlaces: ({ telemetry: "stats", launcher: "start", search: "search", tray: "tray", quick: "quick" })
+    // A panel opened by a command comes out of its place on the bar too
+    function anchorSheet() {
+        if (!Ui.sheet || Ui.sheet === "search" || Ui.from || Ui.screen !== screen) return;
+        const t = targets.find(t => t.place === sheetPlaces[Ui.sheet]);
+        if (t && rangeOf(t)) Ui.along = t.middle();
+    }
     function home() {
         const start = targets.find(t => t.place === "start");
         if (Ui.sheet && Ui.screen === screen) {         // Stays where the open panel belongs
-            const place = ({ telemetry: "stats", launcher: "start", search: "search", tray: "tray" })[Ui.sheet];
-            const from = targets.includes(Ui.from) ? Ui.from : targets.find(t => t.place === place);
+            const from = targets.includes(Ui.from) ? Ui.from : targets.find(t => t.place === sheetPlaces[Ui.sheet]);
             const r = from?.blobbed ? rangeOf(from) : null;
             if (r) return r;
         }
@@ -279,7 +286,7 @@ PanelWindow {
         wake();
     }
     onHoveredChanged: updateBlob()
-    Connections { target: Ui; function onSheetChanged() { root.updateBlob(); root.updateHiding(); } }
+    Connections { target: Ui; function onSheetChanged() { root.anchorSheet(); root.updateBlob(); root.updateHiding(); } }
     Timer { id: homeTimer; interval: 180; onTriggered: { root.homeIsStart = true; root.updateBlob(); } }
     Timer { id: launchTimer; interval: Config.v.slingshotDelay; onTriggered: root.updateBlob(true) }
 
@@ -390,7 +397,9 @@ PanelWindow {
         id: tip
         readonly property string words: root.carried ? "" : root.hovered?.tip ?? ""
         property bool ready: false
-        onWordsChanged: { ready = false; tipTimer.restart(); }
+        property var owner: null
+        // New words for what is still pointed at, such as the volume, show at once
+        onWordsChanged: { if (ready && words !== "" && owner === root.hovered) return; ready = false; owner = root.hovered; tipTimer.restart(); }
         visible: ready && words !== "" && Config.v.tooltips && Ui.sheet === ""
         color: "transparent"
         implicitWidth: bubble.width

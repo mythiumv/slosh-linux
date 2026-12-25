@@ -1,5 +1,6 @@
 import QtQuick
 import qs.core
+import qs.services
 import qs.ui
 
 // One setting, drawn from its entry in the schema
@@ -15,7 +16,7 @@ Item {
         width: root.width - slot.width - back.width - 24
         spacing: 1
         Txt { width: parent.width; text: root.spec.label; size: 13 }
-        Txt { width: parent.width; visible: text !== ""; text: root.spec.hint ?? ""; dim: true; size: 11; wrapMode: Text.WordWrap }
+        Txt { width: parent.width; visible: text !== ""; text: root.spec.key === "vibrance" && Vibrance.why ? "Not available: " + Vibrance.why : root.spec.hint ?? ""; dim: true; size: 11; wrapMode: Text.WordWrap }
     }
     Btn {
         id: back

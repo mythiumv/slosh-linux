@@ -30,12 +30,11 @@ mouse("m 1600 700 w 1200"); s = st(); ok("also with the cursor elsewhere", s["ai
 call("slosh", "close"); time.sleep(.5)
 # Settings
 call("slosh", "settings"); time.sleep(2); shot("m-settings")
-ORDER = "look motion layout bar apps media lab stats tasks clock system quick switcher keys clips actions custom profiles".split()
 for a, b in (("look", "clock"), ("clock", "look"), ("look", "motion"), ("motion", "look"), ("layout", "bar"), ("bar", "profiles"), ("profiles", "look")):
     call("slosh", "page", a); time.sleep(1.5); call("probe", "record"); call("slosh", "page", b); time.sleep(1.5); f = recorded()
     m = [s["menu"] for s in f]; dt = [q["t"] - p["t"] for p, q in zip(f, f[1:])]
-    goal = 0 + ORDER.index(b) * 36; low, high = sorted((0 + ORDER.index(a) * 36, goal))
-    late = next((s["t"] for i, s in enumerate(f) if all(abs(t[0] - goal) < 2 and abs(t[1] - 34) < 2 for t in m[i:])), None)
+    goal, tall = spot(b); low, high = sorted((spot(a)[0], goal))
+    late = next((s["t"] for i, s in enumerate(f) if all(abs(t[0] - goal) < 2 and abs(t[1] - tall) < 2 for t in m[i:])), None)
     first = next((s["t"] for s in f if s["menu"] != m[0]), None)
     print(f"    {a}>{b}: longest frame {max(dt)} ms, moves at {first}, rests at {late}, height {min(t[1] for t in m):.0f}-{max(t[1] for t in m):.0f}, reach {min(t[0] for t in m)-low:.0f}/{max(t[0]+t[1] for t in m)-high-34:.0f}")
     ok(f"{a} to {b} is smooth", max(dt) < 50 and late is not None and late < 700, (max(dt), late))

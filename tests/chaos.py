@@ -67,14 +67,13 @@ if part("rest"):
     call("slosh", "close"); time.sleep(1.8); sound("songs and players change while everything moves")
     was = media(); call("probe", "fire", "media", "middle"); time.sleep(.5); now = media(); ok("the button still works after that", was["name"] == now["name"] and was["playing"] != now["playing"], (was, now))
     # Settings
-    ORDER = "look motion layout bar apps media lab stats tasks clock system quick switcher keys clips actions custom profiles".split()
     call("slosh", "settings"); time.sleep(1.5)
     for name, way in (("down", ORDER), ("up", ORDER[::-1]), ("in any order", [rnd.choice(ORDER) for _ in range(30)])):
         call("probe", "record")
         for p in way: call("slosh", "page", p)
-        time.sleep(1); f = recorded(); goal = 0 + ORDER.index(way[-1]) * 36; m = f[-1]["menu"]; dt = max(b["t"] - a["t"] for a, b in zip(f, f[1:]))
+        time.sleep(1); f = recorded(); goal, tall = spot(way[-1]); m = f[-1]["menu"]; dt = max(b["t"] - a["t"] for a, b in zip(f, f[1:]))
         low, high = min(s["menu"][0] for s in f), max(sum(s["menu"]) for s in f)
-        ok(f"settings pages {name}", abs(m[0] - goal) < 1 and abs(m[1] - 34) < 1 and low > -10 and high < 17 * 36 + 44 and dt < 60, (m, goal, low, high, dt))
+        ok(f"settings pages {name}", abs(m[0] - goal) < 1 and abs(m[1] - tall) < 1 and low > -10 and high < 5 * 40 + 6 * 34 + 44 and dt < 60, (m, goal, low, high, dt))
     call("slosh", "close")
 # Pins
 if part("pins"):

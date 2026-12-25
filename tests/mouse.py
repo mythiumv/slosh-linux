@@ -23,6 +23,12 @@ def ok(n,c,x=""):
     failures += not c
     print("ok  " if c else "FAIL",n,"" if c else x,flush=True)
 Y=1080-30
+# Where the settings window's list has each page, and how tall it is there
+PAGES = [["look", "motion"], ["layout", "bar", "apps", "system", "clock", "custom"], ["lab", "media"], ["quick", "stats", "tasks", "clips", "switcher"], ["keys", "actions"], ["profiles"]]
+ORDER = sum(PAGES, [])
+def spot(page):
+    i = next(i for i, c in enumerate(PAGES) if page in c); many = len(PAGES[i]) > 1
+    return i * 40 + (40 + PAGES[i].index(page) * 34 if many else 0), 32 if many else 36
 pills=st()["pills"]; start=pills[0]["start"]+24
 mouse(f"m 900 400 w 200 m {start} {Y} w 900"); s=st()
 ok("hover Start moves the blob", s["aimed"]["a"]<=start<=s["aimed"]["b"] and abs(s["bl"]-s["aimed"]["a"])<1, s)

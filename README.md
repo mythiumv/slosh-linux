@@ -107,7 +107,7 @@ The blob rests on the app you are using, follows the cursor, and slingshots arou
 | Telemetry | Panel | Task manager | Settings | Volume |
 | Quick settings | Popup | Mute | Settings | Volume |
 
-Everything except the app and tray icons can be changed under **Settings > Actions**.
+Everything except the app and tray icons can be changed under **Settings > Control > Actions**.
 
 For keyboard shortcuts, bind these commands in Plasma's shortcut settings:
 
@@ -126,7 +126,7 @@ qs -c slosh ipc call slosh set bounce 70
 - Settings live in `~/.config/slosh/config.json`. You can edit it by hand while Slosh runs; only what differs from the defaults is in there.
 - Importing a shared profile never brings its commands along.
 - Weather is off until you enter a city. The name then goes to open-meteo.com.
-- Alt+Tab is shown by KWin itself, so it keeps working even when Slosh does not run. Turn it off under Settings > Alt+Tab to get the one you had before. After an update of Slosh, its look may need one login to change.
+- Alt+Tab is shown by KWin itself, so it keeps working even when Slosh does not run. Turn it off under Settings > Tools > Alt+Tab to get the one you had before. After an update of Slosh, its look may need one login to change.
 - Digital vibrance talks to the NVIDIA driver directly. Slosh sets it again after a restart. A driver update may break it until Slosh catches up; it then turns itself off.
 - GPU readings support NVIDIA and AMD.
 - Needs KWin for the window list. Other compositors are not supported yet.

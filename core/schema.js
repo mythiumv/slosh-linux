@@ -4,16 +4,30 @@
 // Types: bool, int, real, color, text, choice, font
 
 const sections = [
-    ["look", "Look"], ["motion", "Blob & motion"], ["layout", "Layout"], ["bar", "Bar"],
-    ["apps", "Apps"], ["media", "Now playing"], ["lab", "Audio Lab"], ["stats", "Telemetry"], ["tasks", "Task manager"], ["clock", "Clock & weather"],
-    ["system", "Tray & alerts"], ["quick", "Quick settings"], ["switcher", "Alt+Tab"], ["keys", "Shortcuts"], ["clips", "Clipboard & emoji"], ["actions", "Actions"], ["custom", "Custom modules"], ["profiles", "Profiles"]
+    ["look", "Look"], ["motion", "Blob & motion"],
+    ["layout", "Layout"], ["bar", "Position & size"], ["apps", "Apps"], ["system", "Tray & alerts"], ["clock", "Clock & weather"], ["custom", "Custom modules"],
+    ["lab", "Audio Lab"], ["media", "Now playing"],
+    ["quick", "Quick settings"], ["stats", "Telemetry"], ["tasks", "Task manager"], ["clips", "Clipboard & emoji"], ["switcher", "Alt+Tab"],
+    ["keys", "Shortcuts"], ["actions", "Actions"],
+    ["profiles", "Profiles"]
+];
+// Name, icon and pages. One with a single page is that page.
+const categories = [
+    ["Appearance", "color-picker-symbolic", ["look", "motion"]],
+    ["Bar", "window-symbolic", ["layout", "bar", "apps", "system", "clock", "custom"]],
+    ["Sound", "audio-volume-high-symbolic", ["lab", "media"]],
+    ["Tools", "tools-symbolic", ["quick", "stats", "tasks", "clips", "switcher"]],
+    ["Control", "input-keyboard-symbolic", ["keys", "actions"]],
+    ["Profiles", "user-symbolic", ["profiles"]]
 ];
 
 const S = [];
 // Shown by a page's own controls instead of as a row, but still found by search
 function drawn(row) { return Object.assign(row, { drawn: true }); }
-function add(section, group, rows) {
+// `more` are the ones behind the group's More button
+function add(section, group, rows, more) {
     for (const r of rows) S.push(Object.assign({ section: section, group: group }, r));
+    for (const r of more ?? []) S.push(Object.assign({ section: section, group: group, more: true }, r));
 }
 function bool(key, label, def, hint) { return { key, label, type: "bool", def, hint }; }
 function int(key, label, def, min, max, unit, hint) { return { key, label, type: "int", def, min, max, unit, hint }; }
@@ -29,10 +43,11 @@ add("look", "Accent", [
 ]);
 add("look", "Pills", [
     color("pillColor", "Pill color", "#202020"),
+    real("pillOpacity", "Pill opacity", 1, 0, 1),
+    int("corner", "Corner radius", 60, 0, 60, "px", "60 is fully round")
+], [
     bool("pillGradient", "Gradient", false),
     color("pillColor2", "Second color", "#3a3a3a", "Used by the gradient"),
-    real("pillOpacity", "Pill opacity", 1, 0, 1),
-    int("corner", "Corner radius", 60, 0, 60, "px", "60 is fully round"),
     bool("blur", "Blur behind pills", false, "Needs pill opacity below 1"),
     real("sheen", "Sheen", 0, 0, 1),
     int("borderWidth", "Border", 0, 0, 4, "px"),
@@ -44,19 +59,21 @@ add("look", "Pills", [
 add("look", "Text and icons", [
     { key: "font", label: "Font", type: "font", def: "" },
     real("fontScale", "Text size", 1, 0.7, 1.6),
+    bool("grayscale", "Black and white icons", true)
+], [
     color("textColor", "Text color", "#ffffff"),
     color("dimColor", "Dim text color", "#9a9a9a"),
-    bool("grayscale", "Black and white icons", true),
     real("iconSaturation", "Icon color", 0, 0, 1, "How much color stays in black and white mode"),
     real("iconOpacity", "Icon opacity", 1, 0.2, 1)
 ]);
 add("look", "Panels", [
-    color("panelColor", "Panel color", "#1b1b1b", "Launcher and telemetry"),
+    color("panelColor", "Panel color", "#1b1b1b", "Launcher and telemetry")
+], [
     color("cardColor", "Card color", "#2a2a2a"),
     real("panelOpacity", "Panel opacity", 1, 0.3, 1),
     int("panelCorner", "Panel corners", 24, 0, 40, "px")
 ]);
-add("look", "Settings window", [
+add("look", "Settings window", [], [
     bool("ownTitlebar", "Slosh titlebar", true, "Off brings back Plasma's"),
     choice("titleButtons", "Window buttons", "right", ["left", "right"])
 ]);
@@ -64,28 +81,31 @@ add("look", "Settings window", [
 add("motion", "Feel", [
     bool("animations", "Animations", true),
     real("speed", "Speed", 1, 0.25, 3),
-    int("bounce", "Bounce", 45, 0, 90, "%", "0 never overshoots, 90 is very wobbly"),
+    int("bounce", "Bounce", 45, 0, 90, "%", "0 never overshoots, 90 is very wobbly")
+], [
     int("spring", "Pill spring", 55, 20, 300, "ms"),
     int("wobble", "Pill stretch", 14, 0, 60, "%", "How much a pill thins while it stretches")
 ]);
 add("motion", "Blob", [
     bool("blob", "Blob", true),
     color("blobColor", "Blob color", "#3a3a3a"),
+    choice("blobHome", "Rests on", "focused app", ["focused app", "start", "nothing"])
+], [
     bool("blobAccent", "Tint with accent", false),
     real("blobOpacity", "Blob opacity", 1, 0, 1),
     int("blobInset", "Blob inset", 4, 0, 20, "px", "Space above and below"),
     int("blobPad", "Blob padding", 0, -8, 16, "px", "Extra width around what it rests on"),
-    choice("blobHome", "Rests on", "focused app", ["focused app", "start", "nothing"]),
     int("blobLead", "Leading edge", 38, 10, 300, "ms", "The edge that goes first"),
     int("blobTrail", "Trailing edge", 70, 10, 500, "ms", "The edge that catches up"),
     int("blobThin", "Blob stretch", 16, 0, 60, "%", "How much it thins at speed"),
     int("press", "Press squeeze", 4, 0, 12, "px")
 ]);
 add("motion", "Goo", [
-    int("goo", "Goo", 6, 0, 14, "px", "How far shapes melt into each other. Pills close together limit it"),
+    int("goo", "Goo", 6, 0, 14, "px", "How far shapes melt into each other. Pills close together limit it")
 ]);
 add("motion", "Slingshot", [
-    bool("slingshot", "Slingshot around the screen", true, "Off slides straight across instead"),
+    bool("slingshot", "Slingshot around the screen", true, "Off slides straight across instead")
+], [
     int("slingshotDelay", "Delay", 200, 1, 2000, "ms", "How long the cursor must stay on the other side"),
     int("flight", "Flight time", 290, 120, 1200, "ms"),
     int("recoil", "Recoil", 1300, 0, 5000, "", "Kick given to the outermost pill")
@@ -96,21 +116,24 @@ add("bar", "Position", [
     text("screens", "Monitors", "", "Names such as DP-1, separated by commas. Empty means all"),
     int("thickness", "Bar size", 44, 28, 96, "px"),
     int("margin", "Gap to screen edge", 6, 0, 60, "px"),
+    int("pillGap", "Gap between pills", 12, 0, 120, "px")
+], [
     int("sideMargin", "Gap to the sides", 12, 0, 600, "px"),
-    int("pillGap", "Gap between pills", 12, 0, 120, "px"),
     int("pillPad", "Padding inside pills", 10, 0, 40, "px"),
     int("moduleGap", "Gap between modules", 8, 0, 60, "px"),
     int("windowGap", "Gap to windows", 4, 0, 60, "px")
 ]);
 add("bar", "Behavior", [
     choice("hide", "Visibility", "always", ["always", "auto-hide", "over windows"], "Over windows reserves no space"),
-    int("hideDelay", "Hide after", 500, 0, 5000, "ms"),
+    int("hideDelay", "Hide after", 500, 0, 5000, "ms")
+], [
     choice("layer", "Layer", "top", ["top", "overlay", "bottom"], "Overlay also covers fullscreen apps")
 ]);
 
 add("apps", "Start", [
+    text("startIcon", "Start icon", "archlinux-logo", "Icon name or a picture's full path")
+], [
     bool("startClear", "Transparent start background", false, "Only the icon, without its pill. Works while Start has a pill of its own"),
-    text("startIcon", "Start icon", "archlinux-logo", "Icon name or a picture's full path"),
     bool("startPlain", "One color", true, "Draws an icon in the text color. Pictures keep their colors"),
     int("startSize", "Start icon size", 24, 12, 64, "px"),
     int("launcherColumns", "Launcher columns", 5, 3, 9),
@@ -118,29 +141,31 @@ add("apps", "Start", [
 ]);
 add("apps", "Search bar", [
     int("searchWidth", "Width", 220, 100, 600, "px"),
+    bool("searchFiles", "Find files", true, "Uses Plasma's file index")
+], [
     int("searchGrow", "Grows while typing", 80, 0, 400, "px"),
     text("searchHint", "Hint", "Search"),
     bool("searchBlob", "Blob on the search bar", true, "Off keeps its own background and hover effect"),
     choice("searchColors", "Colors", "slosh", ["slosh", "material", "accent"], "Material is its own purple-gray, accent makes a scheme from the accent color"),
-    bool("searchFiles", "Find files", true, "Uses Plasma's file index"),
     text("searchWeb", "Web search", "https://duckduckgo.com/?q=%s", "%s is what you typed. Empty turns it off")
 ]);
 add("apps", "Window list", [
     text("pinned", "Pinned apps", "firefox,org.kde.dolphin", "Desktop file names, separated by commas"),
     int("iconSize", "Icon size", 26, 12, 72, "px"),
+    bool("groupApps", "Group windows of one app", true),
+    choice("indicator", "Running indicator", "dot", ["dot", "line", "none"]),
+    bool("tooltips", "Tooltips", true)
+], [
     int("iconGap", "Icon spacing", 16, 0, 60, "px"),
     bool("roundIcons", "Round icons", false),
-    bool("groupApps", "Group windows of one app", true),
     bool("thisDesktop", "Only this desktop", false),
     bool("thisScreen", "Only this monitor", false),
-    choice("indicator", "Running indicator", "dot", ["dot", "line", "none"]),
     bool("appTitles", "Show window titles", false),
     int("titleWidth", "Title width", 120, 40, 400, "px"),
     real("startZoom", "Start hover zoom", 1.08, 1, 1.6),
-    real("hoverZoom", "Icon hover zoom", 1, 1, 1.6),
-    bool("tooltips", "Tooltips", true)
+    real("hoverZoom", "Icon hover zoom", 1, 1, 1.6)
 ]);
-add("apps", "Desktop dots", [
+add("apps", "Desktop dots", [], [
     int("dotSize", "Dot size", 6, 3, 16, "px"),
     int("dotGap", "Dot spacing", 10, 5, 30, "px"),
     bool("dotsAlways", "Show with one desktop", false)
@@ -149,16 +174,18 @@ add("apps", "Desktop dots", [
 add("media", "Song", [
     bool("mediaHidden", "Hide the player", false, "The note button next to the tray does the same"),
     bool("mediaArt", "Album art", true),
-    bool("mediaSpin", "Spin the art while playing", false),
     bool("mediaArtist", "Artist", true),
-    int("mediaWidth", "Text width", 140, 60, 500, "px"),
     bool("mediaButtons", "Controls", true),
-    bool("mediaProgress", "Progress line", true),
-    text("mediaPlayer", "Preferred player", "", "Part of its name, such as spotify or riff"),
     bool("mediaHidePaused", "Hide while paused", false)
+], [
+    bool("mediaSpin", "Spin the art while playing", false),
+    int("mediaWidth", "Text width", 140, 60, 500, "px"),
+    bool("mediaProgress", "Progress line", true),
+    text("mediaPlayer", "Preferred player", "", "Part of its name, such as spotify or riff")
 ]);
 add("media", "Visualizer", [
-    int("vizBars", "Bars", 16, 4, 64),
+    int("vizBars", "Bars", 16, 4, 64)
+], [
     int("vizBarWidth", "Bar width", 3, 1, 12, "px"),
     real("vizGain", "Gain", 1.4, 0.2, 6),
     bool("vizMirror", "Mirror", true)
@@ -167,23 +194,26 @@ add("media", "Visualizer", [
 add("lab", "Equalizer", [
     drawn(bool("eqOn", "Equalizer", false, "For everything you hear. Off puts the sound back as it was")),
     drawn(text("eqGains", "Equalizer bands", "0,0,0,0,0,0,0,0,0,0", "dB for each band, separated by commas")),
+    real("eqLevel", "Loudness", 0, -24, 12, "dB, on top of the bands"),
+    drawn(text("eqSaved", "Your equalizer presets", "", "Name=0,0,... separated by semicolons"))
+], [
     text("eqFreqs", "Bands", "31,62,125,250,500,1000,2000,4000,8000,16000", "Up to 20 frequencies in Hz, from low to high"),
     real("eqWidth", "Band width", 1.41, 0.3, 6, "Lower is wider"),
     int("eqRange", "Slider range", 12, 3, 24, "dB"),
-    bool("eqSafe", "Keep it from distorting", true, "Turns everything down by as much as the strongest band adds"),
-    real("eqLevel", "Loudness", 0, -24, 12, "dB, on top of the bands"),
-    drawn(text("eqSaved", "Your equalizer presets", "", "Name=0,0,... separated by semicolons"))
+    bool("eqSafe", "Keep it from distorting", true, "Turns everything down by as much as the strongest band adds")
 ]);
 add("lab", "Microphone effect", [
     drawn(choice("micFx", "Effect", "none", ["none", "potato", "microwave", "walkie-talkie", "robot", "underwater", "phone", "your own"], "Every app that listens to your microphone hears it")),
-    int("fxAmount", "Strength", 100, 0, 100, "%", "How much of it replaces your plain voice"),
+    int("fxAmount", "Strength", 100, 0, 100, "%", "How much of it replaces your plain voice")
+], [
     int("fxGain", "Voice loudness", 100, 0, 400, "%")
 ]);
 add("lab", "Your own effect", [
     int("fxLow", "Cut below", 80, 0, 2000, "Hz", "0 cuts nothing"),
     int("fxHigh", "Cut above", 20000, 500, 20000, "Hz"),
     real("fxDrive", "Drive", 1, 1, 40, "Pushes the voice into the limit below"),
-    real("fxClip", "Limit", 1, 0.05, 1, "Lower is harsher"),
+    real("fxClip", "Limit", 1, 0.05, 1, "Lower is harsher")
+], [
     int("fxRing", "Robot", 0, 0, 400, "Hz", "0 is off"),
     real("fxWobble", "Wobble", 0, 0, 20, "Times a second. 0 is off"),
     real("fxDepth", "Wobble depth", 0.35, 0, 1),
@@ -198,20 +228,23 @@ add("lab", "Share sound into the microphone", [
 ]);
 add("lab", "Levels", [
     int("micMax", "Highest microphone volume", 100, 100, 500, "%", "Above 100 boosts a quiet microphone"),
-    bool("micLock", "Lock the microphone volume", false, "Puts it back when an app changes it"),
     drawn(int("micLockAt", "Locked microphone volume", 100, 0, 500, "%")),
     bool("quickMixer", "App volumes in quick settings", true, "Under Volume, behind its arrow")
+], [
+    bool("micLock", "Lock the microphone volume", false, "Puts it back when an app changes it")
 ]);
 
 add("stats", "Pill", [
     text("statPins", "Pinned stats", "cpu,gpu,ram", "cpu, gpu, ram, vram, net, disk"),
     choice("statBars", "Bars", "below", ["right", "below", "left", "above", "none"]),
-    bool("statDetail", "Second line", true),
     int("statInterval", "Refresh", 1000, 250, 10000, "ms")
+], [
+    bool("statDetail", "Second line", true)
 ]);
 add("stats", "Panel", [
     text("statCards", "Cards", "cpu,gpu,ram,vram,net,disk,top cpu,top ram", "Shown in this order"),
-    int("statColumns", "Columns", 2, 1, 4),
+    int("statColumns", "Columns", 2, 1, 4)
+], [
     int("statHistory", "Graph length", 45, 15, 240, "", "Readings it shows"),
     real("graphFill", "Graph fill", 0.25, 0, 1),
     int("graphLine", "Graph line", 2, 1, 5, "px"),
@@ -221,48 +254,54 @@ add("stats", "Panel", [
 ]);
 add("tasks", "Window", [
     choice("tasksPage", "Opens on", "processes", ["processes", "performance", "last used"]),
-    int("tasksEvery", "Refresh", 1000, 500, 10000, "ms", "It reads nothing while the window is closed"),
     bool("tasksGroups", "Group by kind", true, "Apps, background processes and system processes"),
+    choice("tasksSort", "Sort by", "cpu", ["name", "cpu", "memory", "disk", "gpu"]),
+    choice("tasksCpu", "CPU percent", "whole PC", ["whole PC", "one core"], "Whole PC ends at 100, as on Windows")
+], [
+    int("tasksEvery", "Refresh", 1000, 500, 10000, "ms", "It reads nothing while the window is closed"),
     bool("tasksTree", "Put an app's processes under it", true),
     text("tasksColumns", "Columns", "cpu,memory,disk,gpu", "cpu, memory, disk, gpu, threads, pid, user"),
-    choice("tasksSort", "Sort by", "cpu", ["name", "cpu", "memory", "disk", "gpu"]),
     bool("tasksHeat", "Shade busy cells", true),
-    bool("tasksConfirm", "Ask before ending system processes", true),
-    choice("tasksCpu", "CPU percent", "whole PC", ["whole PC", "one core"], "Whole PC ends at 100, as on Windows")
+    bool("tasksConfirm", "Ask before ending system processes", true)
 ]);
 
 add("clock", "Clock", [
     text("clockFormat", "Time", "HH:mm", "HH:mm, h:mm AP, HH:mm:ss"),
     text("dateFormat", "Date", "dd-MMM-yy", "Empty hides it"),
-    int("clockSize", "Time size", 11, 7, 30, "px"),
+    int("clockSize", "Time size", 11, 7, 30, "px")
+], [
     int("dateSize", "Date size", 10, 7, 30, "px"),
     bool("clockBold", "Bold time", false)
 ]);
 add("clock", "Weather", [
     text("weatherPlace", "City", "", "Empty turns weather off. The name is sent to open-meteo.com"),
-    choice("weatherUnit", "Unit", "celsius", ["celsius", "fahrenheit"]),
+    choice("weatherUnit", "Unit", "celsius", ["celsius", "fahrenheit"])
+], [
     int("weatherEvery", "Refresh", 30, 10, 240, "min")
 ]);
 
 add("system", "Tray", [
     bool("trayArrow", "Tuck icons behind an arrow", true),
     text("trayKeep", "Always on the bar", "", "Parts of names, separated by commas. Ctrl+click an icon does the same"),
+    choice("trayStyle", "Icon look", "one color", ["one color", "original"], "Original still follows black and white icons")
+], [
     int("trayIconSize", "Icon size", 18, 10, 48, "px"),
     int("trayArrowSize", "Arrow size", 11, 6, 40, "px"),
-    choice("trayStyle", "Icon look", "one color", ["one color", "original"], "Original still follows black and white icons"),
     int("trayGap", "Icon spacing", 12, 0, 40, "px"),
     text("trayHidden", "Never show", "", "Parts of names, separated by commas")
 ]);
 add("system", "Notifications", [
     bool("notices", "Show notifications", true, "Only when Plasma's own panel is gone; until then Plasma shows them"),
     bool("noticeQuiet", "Do not disturb", false, "Only urgent ones come through"),
-    int("noticeTime", "Stay for", 6, 2, 60, "s", "Pointing at one keeps it open"),
+    int("noticeTime", "Stay for", 6, 2, 60, "s", "Pointing at one keeps it open")
+], [
     int("noticeMax", "Most at once", 4, 1, 8),
     choice("noticeSide", "Side", "right", ["left", "right"])
 ]);
 add("system", "Sound", [
     int("volumeStep", "Volume step", 5, 1, 20, "%"),
-    int("volumeMax", "Highest volume", 100, 50, 400, "%", "Above 100 boosts, and can distort"),
+    int("volumeMax", "Highest volume", 100, 50, 400, "%", "Above 100 boosts, and can distort")
+], [
     bool("volumeText", "Show percentage", true, "On the Volume module, which you can add under Layout")
 ]);
 
@@ -281,7 +320,8 @@ add("switcher", "Window switcher", [
     choice("switcherStyle", "Style", "previews", ["previews", "icons"]),
     int("switcherSize", "Preview size", 260, 140, 520, "px", "Shrinks by itself when many windows are open"),
     int("switcherIcon", "Icon size", 104, 56, 220, "px", "For the icons style"),
-    bool("switcherNames", "Window names", true),
+    bool("switcherNames", "Window names", true)
+], [
     bool("switcherPeek", "Show the chosen window behind it", false, "Hides everything else while you hold Alt, the bar too"),
     bool("switcherClose", "Close windows from it", true, "With its cross, a middle click or Delete")
 ]);
@@ -296,31 +336,34 @@ add("keys", "Super key", [
 add("keys", "Virtual desktops", [
     int("desktopCount", "How many", 0, 0, 9, "", "0 leaves them as they are in Plasma")
 ]);
-add("keys", "More", [
+add("keys", "Other shortcuts", [
     bool("superClips", "Super+V for the clipboard", true),
     bool("superEmoji", "Super+. for emoji", true),
     bool("keyTasks", "Ctrl+Shift+Esc for the task manager", true)
 ]);
 
 add("clips", "Pasting", [
-    bool("autoPaste", "Paste by itself", true, "Puts what you pick right into the app you were in. Off only copies"),
+    bool("autoPaste", "Paste by itself", true, "Puts what you pick right into the app you were in. Off only copies")
+], [
     int("pasteDelay", "Wait before pasting", 60, 0, 1000, "ms", "Raise it if an app misses the paste"),
     text("pasteTerminals", "Terminals", "kitty,konsole,alacritty,foot,wezterm,ghostty,yakuake", "Apps that paste with Ctrl+Shift+V")
 ]);
 add("clips", "Clipboard history", [
     bool("clipsOn", "Keep a history", true, "Passwords marked as secret by their app are left out"),
     int("clipsMax", "Entries", 50, 5, 500, "", "Pinned ones do not count"),
-    bool("clipsImages", "Keep pictures", true),
+    bool("clipsImages", "Keep pictures", true)
+], [
     int("clipsWidth", "Width", 380, 280, 800, "px"),
     int("clipsRows", "Rows", 8, 3, 16)
 ]);
 add("clips", "Emoji", [
     choice("emojiTone", "Skin tone", "none", ["none", "light", "medium-light", "medium", "medium-dark", "dark"]),
+    bool("emojiStay", "Stay open after picking", false)
+], [
     int("emojiSize", "Size", 28, 18, 56, "px"),
     int("emojiColumns", "Columns", 9, 5, 16),
     int("emojiRows", "Rows", 6, 3, 12),
-    int("emojiRecent", "Recent ones", 27, 0, 100),
-    bool("emojiStay", "Stay open after picking", false)
+    int("emojiRecent", "Recent ones", 27, 0, 100)
 ]);
 const actionNames = ["nothing", "launcher", "settings", "telemetry", "quick settings", "play or pause", "next song", "previous song",
     "open player", "volume up", "volume down", "mute", "next desktop", "previous desktop", "overview",
@@ -374,6 +417,52 @@ const themes = {
 
 const byKey = {};
 for (const s of S) byKey[s.key] = s;
+
+// Settings that do nothing until another one is set, and what to do first
+function need(keys, first, test) { for (const k of keys.split(" ")) byKey[k].needs = { first: first, test: test }; }
+need("accentVivid", "Take the accent from the wallpaper or album art first", v => v.accentSource !== "fixed");
+need("pillColor2", "Turn on Gradient first", v => v.pillGradient);
+need("blur", "Set Pill opacity below 1 first", v => v.pillOpacity < 1);
+need("borderColor", "Set a Border first", v => v.borderWidth > 0);
+need("glowColor glowOpacity", "Set a Glow first", v => v.glow > 0);
+need("iconSaturation", "Turn on Black and white icons first", v => v.grayscale);
+need("speed bounce spring wobble blobLead blobTrail slingshot", "Turn on Animations first", v => v.animations);
+need("blobHome blobAccent blobOpacity blobInset blobPad blobThin press", "Turn on Blob first", v => v.blob);
+need("slingshotDelay flight recoil", "Turn on Slingshot and Animations first", v => v.slingshot && v.animations);
+need("hideDelay", "Set Visibility to auto-hide or over windows first", v => v.hide !== "always");
+need("windowGap", "Set Visibility to always first", v => v.hide === "always");
+need("startPlain", "Only for an icon name, not for a picture", v => !v.startIcon.includes("/"));
+need("titleWidth", "Turn on Show window titles, or add Window title under Layout", v => v.appTitles || JSON.stringify(v.layout).includes('"title"'));
+need("mediaArt mediaArtist mediaWidth mediaButtons mediaProgress mediaHidePaused", "Turn off Hide the player first", v => !v.mediaHidden);
+need("mediaSpin", "Needs the player, Album art and Animations", v => !v.mediaHidden && v.mediaArt && v.animations);
+need("eqLevel eqSafe", "Turn on the Equalizer first", v => v.eqOn);
+need("fxAmount", "Pick a microphone effect first", v => v.micFx !== "none");
+need("fxLow fxHigh fxDrive fxClip fxRing fxWobble fxDepth fxHumHz fxHum", "Pick the microphone effect Your own first", v => v.micFx === "your own");
+need("shareLevel shareVoice", "Turn on Share sound into the microphone first", v => v.shareOn);
+need("weatherUnit weatherEvery", "Enter a City first", v => v.weatherPlace !== "");
+need("trayKeep trayArrowSize", "Turn on Tuck icons behind an arrow first", v => v.trayArrow);
+need("noticeQuiet noticeTime noticeMax noticeSide", "Turn on Show notifications first", v => v.notices);
+need("switcherStyle switcherNames switcherPeek switcherClose", "Turn on Slosh's Alt+Tab first", v => v.switcher);
+need("switcherSize", "Set Style to previews first", v => v.switcher && v.switcherStyle === "previews");
+need("switcherIcon", "Set Style to icons first", v => v.switcher && v.switcherStyle === "icons");
+need("superAlone superSearch superApps superDesktops superClips superEmoji keyTasks", "Turn on Super shortcuts first", v => v.superKeys);
+need("pasteDelay pasteTerminals emojiStay", "Turn on Paste by itself first", v => v.autoPaste);
+need("clipsMax clipsImages", "Turn on Keep a history first", v => v.clipsOn);
+
+function works(s, v) { return !s.needs || s.needs.test(v); }
+function name(section) { return sections.find(s => s[0] === section)?.[1] ?? ""; }
+function category(section) { return categories.find(c => c[2].includes(section)); }
+// Where a setting is, for search: Bar › Apps › Window list
+function path(section, group) { return [category(section)[0], name(section), group].filter((p, i, all) => p && p !== all[i - 1]).join(" › "); }
+function groups(section) { return [...new Set(S.filter(s => s.section === section && !s.drawn).map(s => s.group))]; }
+// The rows of a group: the main ones, all of them once it is open, and any that is changed or in `kept`
+function rows(section, group, v, open, kept) {
+    return S.filter(s => s.section === section && s.group === group && !s.drawn
+        && (v[s.key] !== s.def || kept?.[s.key] || works(s, v) && (open || !s.more)));
+}
+function find(words) {
+    return S.filter(s => [s.label, s.hint, s.group, s.key, name(s.section)].join(" ").toLowerCase().includes(words));
+}
 
 function copy(v) { return JSON.parse(JSON.stringify(v)); }
 

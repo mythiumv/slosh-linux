@@ -2,12 +2,15 @@ import QtQuick
 import qs.core
 import qs.services
 import qs.ui
+import "../core/schema.js" as Schema
 
 // One setting, drawn from its entry in the schema
 Item {
     id: root
     required property var spec
     readonly property var value: Config.v[spec.key]
+    readonly property bool idle: !Schema.works(spec, Config.v)
+    opacity: idle ? 0.5 : 1
     width: parent?.width ?? 0
     height: Math.max(words.height, slot.height) + 14
     Column {
@@ -16,7 +19,7 @@ Item {
         width: root.width - slot.width - back.width - 24
         spacing: 1
         Txt { width: parent.width; text: root.spec.label; size: 13 }
-        Txt { width: parent.width; visible: text !== ""; text: root.spec.key === "superKeys" && Hotkeys.busy.length ? "Used by another app: " + Hotkeys.busy.join(", ") : root.spec.key === "switcher" && Switcher.state === "missing" ? "Not installed. Run install.sh again" : root.spec.key === "vibrance" && Vibrance.why ? "Not available: " + Vibrance.why : root.spec.hint ?? ""; dim: true; size: 11; wrapMode: Text.WordWrap }
+        Txt { width: parent.width; visible: text !== ""; text: root.idle ? root.spec.needs.first : root.spec.key === "superKeys" && Hotkeys.busy.length ? "Used by another app: " + Hotkeys.busy.join(", ") : root.spec.key === "switcher" && Switcher.state === "missing" ? "Not installed. Run install.sh again" : root.spec.key === "vibrance" && Vibrance.why ? "Not available: " + Vibrance.why : root.spec.hint ?? ""; dim: true; size: 11; wrapMode: Text.WordWrap }
     }
     Btn {
         id: back

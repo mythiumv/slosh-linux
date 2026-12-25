@@ -165,7 +165,7 @@ add("media", "Visualizer", [
 ]);
 
 add("lab", "Equalizer", [
-    bool("eqOn", "Equalizer", false, "For everything you hear. Off puts the sound back as it was"),
+    drawn(bool("eqOn", "Equalizer", false, "For everything you hear. Off puts the sound back as it was")),
     drawn(text("eqGains", "Equalizer bands", "0,0,0,0,0,0,0,0,0,0", "dB for each band, separated by commas")),
     text("eqFreqs", "Bands", "31,62,125,250,500,1000,2000,4000,8000,16000", "Up to 20 frequencies in Hz, from low to high"),
     real("eqWidth", "Band width", 1.41, 0.3, 6, "Lower is wider"),
@@ -175,7 +175,7 @@ add("lab", "Equalizer", [
     drawn(text("eqSaved", "Your equalizer presets", "", "Name=0,0,... separated by semicolons"))
 ]);
 add("lab", "Microphone effect", [
-    choice("micFx", "Effect", "none", ["none", "potato", "microwave", "walkie-talkie", "robot", "underwater", "phone", "your own"], "Every app that listens to your microphone hears it"),
+    drawn(choice("micFx", "Effect", "none", ["none", "potato", "microwave", "walkie-talkie", "robot", "underwater", "phone", "your own"], "Every app that listens to your microphone hears it")),
     int("fxAmount", "Strength", 100, 0, 100, "%", "How much of it replaces your plain voice"),
     int("fxGain", "Voice loudness", 100, 0, 400, "%")
 ]);
@@ -191,7 +191,7 @@ add("lab", "Your own effect", [
     real("fxHum", "Hum", 0, 0, 0.2)
 ]);
 add("lab", "Share sound into the microphone", [
-    bool("shareOn", "Share app sound", false, "Others hear the apps you pick along with your voice"),
+    drawn(bool("shareOn", "Share app sound", false, "Others hear the apps you pick along with your voice")),
     drawn(text("shareApps", "Shared apps", "", "Program names, separated by commas")),
     int("shareLevel", "Loudness of the apps", 100, 0, 200, "%"),
     int("shareVoice", "Loudness of your voice", 100, 0, 200, "%")

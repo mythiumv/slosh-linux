@@ -17,6 +17,8 @@ Sheet {
     property var order: Quick.shown
     property string carried: ""
     readonly property alias body: body
+    readonly property var mixer: Config.v.quickMixer ? Audio.apps : []
+    readonly property real outputs: Audio.sinks.length > 1 ? Audio.sinks.length * 32 + 6 : 0
     // Where everything goes: { id: { x, y, w, h } } and the height of it all
     readonly property var plan: {
         const spots = {}, cell = (room - gap * (columns - 1)) / columns;
@@ -26,7 +28,7 @@ Sheet {
             if (!s) continue;
             if (s.slider) {
                 if (column) { y += 54 + gap; column = 0; }
-                const more = id === "volume" && unfolded && !editing ? Audio.sinks.length * 32 + 6 : 0;
+                const more = id === "volume" && unfolded && !editing ? outputs + mixer.length * 48 : 0;
                 spots[id] = { x: 0, y: y, w: room, h: 42 + more };
                 y += 42 + more + gap;
             } else {
@@ -93,11 +95,26 @@ Sheet {
                     Chevron { anchors.centerIn: parent; size: 11; rotation: root.unfolded ? 0 : 180; Behavior on rotation { enabled: Config.v.animations; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } } }
                     MouseArea { id: over; anchors.fill: parent; hoverEnabled: true; onClicked: root.unfolded = !root.unfolded }
                 }
+                Column {        // Each app's own volume
+                    visible: chooser.visible && root.unfolded && cell.modelData === "volume"
+                    y: 48 + root.outputs; width: parent.width
+                    spacing: 6
+                    Repeater {
+                        model: ScriptModel { values: cell.modelData === "volume" ? root.mixer : []; objectProp: "key" }
+                        Fader {
+                            required property var modelData
+                            width: parent.width; height: 42
+                            spec: ({ name: modelData.name, icon: Audio.appMuted(modelData) ? "audio-volume-muted-symbolic" : "audio-volume-high-symbolic", off: Audio.appMuted(modelData),
+                                value: Audio.appVolume(modelData) * 100 / Config.v.volumeMax, text: Quick.percent(Audio.appVolume(modelData)),
+                                slide: v => Audio.setApp(modelData, v * Config.v.volumeMax / 100), press: () => Audio.muteApp(modelData), more: () => Quick.lab() })
+                        }
+                    }
+                }
                 Column {
                     visible: chooser.visible && root.unfolded
                     y: 48; width: parent.width
                     Repeater {
-                        model: cell.modelData === "volume" ? Audio.sinks : []
+                        model: cell.modelData === "volume" && Audio.sinks.length > 1 ? Audio.sinks : []
                         Rectangle {
                             required property var modelData
                             readonly property bool now: modelData === Audio.sink

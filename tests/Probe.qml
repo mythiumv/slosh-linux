@@ -30,6 +30,9 @@ Scope {
         function recorded(): string { recorder.running = false; return JSON.stringify(root.frames); }
         function media(): string { const p = Media.player; return JSON.stringify(p ? { name: p.identity, playing: Media.playing, title: Media.title, on: Media.on } : null); }
         function buttons(): string { return JSON.stringify(root.bar.targets.filter(t => t.width === 32 && t.custom && t.modelData).map(t => [t.modelData[1], t.middle()])); }
+        function window(): string { const w = root.settings?.item; return JSON.stringify(w ? { w: w.width, h: w.height, big: w.maximized, small: w.minimized } : null); }
+        function page(): string { return Ui.page; }
+        function blob(): string { return JSON.stringify([root.bar.blobFrom, root.bar.blobTo]); }
         function places(): string { return JSON.stringify(root.bar.targets.map(t => t.place)); }
         function hover(index: int): void { root.bar.hovered = root.bar.targets[index] ?? null; }
         function press(down: bool): void { root.bar.press(down); }

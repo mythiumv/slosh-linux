@@ -19,7 +19,7 @@ at = where("Hidden icons"); ok("the arrow is there", at, at)
 click(at, Y); ok("it opens the popup", st()["sheet"] == "tray", st()["sheet"]); mouse("m 900 300 w 200"); shot("x-open")
 click(at, Y); ok("and closes it", st()["sheet"] == "", st()["sheet"]); time.sleep(.5)
 click(at, Y)
-row = Y - 22 - 10 - 30 - 28     # First row of the popup, roughly
+row = Y - 62     # The only row of the popup
 click(at, row); ok("clicking an icon reaches its app", "activated" in open(S + "/tray.txt").read(), open(S + "/tray.txt").read()); ok("and closes the popup", st()["sheet"] == "", st()["sheet"]); time.sleep(.5)
 click(at, Y); mouse(f"h 29 m {at} {row} w 300 d 272 w 60 u 272 w 300 r 29 w 500"); t = tray()
 print("    ", t, call("slosh", "get", "trayKeep"))

@@ -128,7 +128,7 @@ PanelWindow {
         findHovered();
         updateBlob();
         const line = lineOf(0), out = [];
-        for (const p of all) if (p.shown)
+        for (const p of all) if (p.shown && !p.clear)
             out.push(upright ? { x: line - thickness / 2, y: p.start, w: thickness, h: p.length }
                              : { x: p.start, y: line - thickness / 2, w: p.length, h: thickness });
         if (JSON.stringify(out) !== JSON.stringify(blurShapes)) blurShapes = out;
@@ -194,7 +194,8 @@ PanelWindow {
                 return rangeOf(lastHome.target);
             }
         }
-        return start ? rangeOf(start) : null;
+        // On a Start without background the blob only comes when it is pointed at
+        return start && !(pillOf(start)?.clear && Config.v.blobHome !== "start") ? rangeOf(start) : null;
     }
     function updateBlob(mayLaunch) {
         if (!Config.v.blob) { aimed = null; wake(); return; }
@@ -319,7 +320,7 @@ PanelWindow {
         const line = lineOf(away.x), shapes = [];
         for (let i = 0; i < pills.count; i++) {
             const p = pills.itemAt(i);
-            if (p && p.b.x - p.a.x > 1) shapes.push(p.shape(line));
+            if (p && !p.clear && p.b.x - p.a.x > 1) shapes.push(p.shape(line));
         }
         if (upright) strip.x = line - thickness / 2; else strip.y = line - thickness / 2;
         goo.shapes = shapes;

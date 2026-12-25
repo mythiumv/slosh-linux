@@ -3,10 +3,11 @@
 cd "$(dirname "${BASH_SOURCE[0]}")" || exit 1
 out=$(mktemp -d); failed=0
 tests=("${@:-}")
-[ -n "${1:-}" ] || tests=(stress motion players search extras mouse drag "chaos search" "chaos tray" "chaos rest" "chaos pins")
+[ -n "${1:-}" ] || tests=("stress 1 looks" "stress 1 data" "stress 1 windows" polish motion players search extras mouse drag "chaos search" "chaos tray" "chaos rest" "chaos pins")
 one() {
     read -r name part <<< "$1"
     monitors=1; [ "$name" = stress ] && monitors=2
+    [ "$name" = polish ] && export SHOTS="${SHOTS:-$2}"       # It looks at one of its pictures
     ./nested.sh $monitors "python3 $PWD/$name.py $part > '$2/$1.txt' 2>&1"
     echo "$?" > "$2/$1.code"
 }

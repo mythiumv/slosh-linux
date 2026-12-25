@@ -34,7 +34,7 @@ ORDER = "look motion layout bar apps media stats clock system actions custom pro
 for a, b in (("look", "clock"), ("clock", "look"), ("look", "motion"), ("motion", "look"), ("layout", "bar"), ("bar", "profiles"), ("profiles", "look")):
     call("slosh", "page", a); time.sleep(1.5); call("probe", "record"); call("slosh", "page", b); time.sleep(1.5); f = recorded()
     m = [s["menu"] for s in f]; dt = [q["t"] - p["t"] for p, q in zip(f, f[1:])]
-    goal = 104 + ORDER.index(b) * 36; low, high = sorted((104 + ORDER.index(a) * 36, goal))
+    goal = 100 + ORDER.index(b) * 36; low, high = sorted((100 + ORDER.index(a) * 36, goal))
     late = next((s["t"] for i, s in enumerate(f) if all(abs(t[0] - goal) < 2 and abs(t[1] - 34) < 2 for t in m[i:])), None)
     first = next((s["t"] for s in f if s["menu"] != m[0]), None)
     print(f"    {a}>{b}: longest frame {max(dt)} ms, moves at {first}, rests at {late}, height {min(t[1] for t in m):.0f}-{max(t[1] for t in m):.0f}, reach {min(t[0] for t in m)-low:.0f}/{max(t[0]+t[1] for t in m)-high-34:.0f}")

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2e2e2e"/><stop offset="1" stop-color="#141414"/></linearGradient></defs>
+  <rect x="6" y="6" width="116" height="116" rx="32" fill="url(#g)"/>
+  <rect x="6.75" y="6.75" width="114.5" height="114.5" rx="31.25" fill="none" stroke="#fff" stroke-opacity=".1" stroke-width="1.5"/>
+  <!-- A round pill and a long one, joined by a liquid neck -->
+  <g fill="#fff">
+    <circle cx="36" cy="64" r="16"/>
+    <rect x="54" y="48" width="54" height="32" rx="16"/>
+    <path d="M39 48.300C46 50 48 57 52.500 57S59 50 66 48.300V79.700C59 78 57 71 52.500 71S46 78 39 79.700Z"/>
+  </g>
+</svg>

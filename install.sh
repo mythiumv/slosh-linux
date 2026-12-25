@@ -24,7 +24,7 @@ case ${1:-} in
         echo "Plasma's standard panel is back. Your old layout is saved in $backup."
     fi
     rm -rf "$target"
-    rm -f "$config/autostart/slosh.desktop" "$share/applications/slosh.desktop"
+    rm -f "$config/autostart/slosh.desktop" "$share/applications/slosh.desktop" "$share/icons/hicolor/scalable/apps/slosh.svg"
     echo "Slosh is gone. Your settings are still in $config/slosh."
     exit ;;
 ''|--replace-panel) ;;
@@ -45,17 +45,20 @@ fi
 stop
 mkdir -p "$config/quickshell" "$config/autostart" "$share/applications" "$config/slosh"
 new=$(mktemp -d "$config/quickshell/.slosh-new.XXXXXX")
-for part in shell.qml core services ui bar panels settings shaders scripts tests; do cp -r "$here/$part" "$new/"; done
+for part in shell.qml core services ui bar panels settings shaders scripts icons tests; do cp -r "$here/$part" "$new/"; done
 rm -rf "$target"
 mv "$new" "$target"
 chmod 755 "$target"
+
+mkdir -p "$share/icons/hicolor/scalable/apps"
+cp "$here/icons/slosh.svg" "$share/icons/hicolor/scalable/apps/slosh.svg"
 
 cat > "$config/autostart/slosh.desktop" <<D
 [Desktop Entry]
 Type=Application
 Name=Slosh
 Exec=qs -c slosh
-Icon=preferences-desktop-theme
+Icon=slosh
 OnlyShowIn=KDE;
 D
 cat > "$share/applications/slosh.desktop" <<D
@@ -64,7 +67,8 @@ Type=Application
 Name=Slosh Settings
 Comment=Customize the Slosh bar
 Exec=qs -c slosh ipc call slosh settings
-Icon=preferences-desktop-theme
+Icon=slosh
+StartupWMClass=slosh
 Categories=Settings;
 Actions=launcher;telemetry;
 
@@ -91,5 +95,7 @@ if [ "${1:-}" = --replace-panel ] && [ "$(panels)" != 0 ]; then
     fi
 fi
 
+# So Plasma finds the new icon right away
+command -v kbuildsycoca6 >/dev/null && kbuildsycoca6 >/dev/null 2>&1 || true
 [ -n "${SLOSH_NO_START:-}" ] || setsid -f qs -c slosh >/dev/null 2>&1
 echo "Slosh is installed and starts with Plasma. Right-click Start for its settings."

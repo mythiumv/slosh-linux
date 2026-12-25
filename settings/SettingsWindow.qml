@@ -11,8 +11,30 @@ FloatingWindow {
     implicitWidth: 980
     implicitHeight: 700
     minimumSize: Qt.size(760, 460)
-    color: Config.v.panelColor
+    readonly property bool own: Config.v.ownTitlebar
+    readonly property real top: own ? 48 : 0
+    readonly property bool leftButtons: Config.v.titleButtons === "left"
+    color: "transparent"
     onVisibleChanged: if (!visible) Ui.settings = false
+    // Without a frame Plasma leaves out its titlebar
+    function frame() {
+        const w = frameless.Window.window;
+        if (w) w.flags = own ? Qt.Window | Qt.FramelessWindowHint : Qt.Window;
+    }
+    // Plasma only looks at this when a window opens. It also "changes" while this one is made.
+    property bool made: false
+    Component.onCompleted: made = true
+    onOwnChanged: if (made) Ui.reopen()
+
+    Rectangle {
+        id: frameless
+        anchors.fill: parent
+        color: Config.v.panelColor
+        radius: root.own && !root.maximized && !root.fullscreen ? Math.min(Config.v.panelCorner, 18) : 0
+        border.width: radius > 0 ? 1 : 0
+        border.color: Config.v.cardColor
+        Window.onWindowChanged: root.frame()
+    }
     readonly property alias marker: marker
     readonly property string query: find.input.text.trim().toLowerCase()
     readonly property var special: ({ layout: "LayoutPage", actions: "ActionsPage", custom: "CustomPage", profiles: "ProfilesPage" })
@@ -22,13 +44,15 @@ FloatingWindow {
 
     Item {
         id: side
+        readonly property real rows: root.own ? 100 : 104
+        y: 0
         width: 200; height: parent.height
-        Txt { x: 24; y: 20; text: "Slosh"; size: 22; font.weight: Font.Bold }
-        Field { id: find; x: 14; y: 60; width: 172; hint: "Search settings"; live: true }
+        Txt { visible: !root.own; x: 24; y: 20; text: "Slosh"; size: 22; font.weight: Font.Bold }
+        Field { id: find; x: 14; y: root.own ? 56 : 60; width: 172; hint: "Search settings"; live: true }
         // The blob, resting on the open page
         Marker {
             id: marker
-            at: 104 + Math.max(Schema.sections.findIndex(s => s[0] === Ui.page), 0) * 36
+            at: side.rows + Math.max(Schema.sections.findIndex(s => s[0] === Ui.page), 0) * 36
             visible: !root.query
             x: 14; width: 172; radius: 17
         }
@@ -37,7 +61,7 @@ FloatingWindow {
             Item {
                 required property var modelData
                 required property int index
-                x: 14; y: 104 + index * 36; width: 172; height: 34
+                x: 14; y: side.rows + index * 36; width: 172; height: 34
                 Txt { x: 14; anchors.verticalCenter: parent.verticalCenter; size: 13; text: parent.modelData[1]; dim: Ui.page !== parent.modelData[0] && !area.containsMouse }
                 MouseArea { id: area; anchors.fill: parent; hoverEnabled: true; onClicked: { find.input.text = ""; Ui.page = parent.modelData[0]; } }
             }
@@ -46,15 +70,15 @@ FloatingWindow {
     }
     Flickable {
         id: scroll
-        x: 216; y: 0
-        width: parent.width - 232; height: parent.height
+        x: 216; y: root.top
+        width: parent.width - 232; height: parent.height - y - (root.own ? 8 : 0)
         contentHeight: page.height + 48
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         Connections { target: Ui; function onPageChanged() { scroll.contentY = 0; } }
         Column {
             id: page
-            y: 22
+            y: root.own ? 8 : 22
             width: parent.width - 12
             spacing: 4
             Txt { visible: Config.problem !== ""; width: parent.width; wrapMode: Text.WordWrap; color: Config.v.warnColor; text: Config.problem }
@@ -79,6 +103,65 @@ FloatingWindow {
                 }
             }
         }
+    }
+    // Titlebar: drag to move, double click to maximize
+    Item {
+        visible: root.own
+        width: parent.width; height: root.top
+        MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.LeftButton
+            property point from
+            onPressed: e => from = Qt.point(e.x, e.y)
+            onPositionChanged: e => { if (pressed && Math.abs(e.x - from.x) + Math.abs(e.y - from.y) > 6) root.startSystemMove(); }
+            onDoubleClicked: root.maximized = !root.maximized
+        }
+        Row {
+            x: root.leftButtons ? parent.width - width - 20 : 20
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 10
+            Image { source: Qt.resolvedUrl("../icons/slosh.svg"); sourceSize: Qt.size(24, 24); anchors.verticalCenter: parent.verticalCenter }
+            Txt { text: "Slosh"; size: 16; font.weight: Font.Bold; anchors.verticalCenter: parent.verticalCenter }
+        }
+        Row {
+            x: root.leftButtons ? 12 : parent.width - width - 12
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 6
+            layoutDirection: root.leftButtons ? Qt.RightToLeft : Qt.LeftToRight
+            WindowButton { icon: "window-minimize-symbolic"; onClicked: root.minimized = true }
+            WindowButton { icon: root.maximized ? "window-restore-symbolic" : "window-maximize-symbolic"; onClicked: root.maximized = !root.maximized }
+            WindowButton { icon: "window-close-symbolic"; onClicked: Ui.settings = false }
+        }
+    }
+    // Edges to resize from
+    Repeater {
+        model: root.own && !root.maximized && !root.fullscreen ? [Edges.Top, Edges.Bottom, Edges.Left, Edges.Right, Edges.Top | Edges.Left, Edges.Top | Edges.Right, Edges.Bottom | Edges.Left, Edges.Bottom | Edges.Right] : []
+        MouseArea {
+            required property int modelData
+            readonly property bool l: modelData & Edges.Left
+            readonly property bool r: modelData & Edges.Right
+            readonly property bool t: modelData & Edges.Top
+            readonly property bool b: modelData & Edges.Bottom
+            readonly property bool angle: (l || r) && (t || b)
+            readonly property real thick: angle ? 14 : 6
+            x: r ? parent.width - thick : 0
+            y: b ? parent.height - thick : 0
+            width: l || r ? thick : parent.width
+            height: t || b ? thick : parent.height
+            cursorShape: angle ? (l === t ? Qt.SizeFDiagCursor : Qt.SizeBDiagCursor) : l || r ? Qt.SizeHorCursor : Qt.SizeVerCursor
+            onPressed: root.startSystemResize(modelData)
+        }
+    }
+    component WindowButton: Rectangle {
+        id: button
+        property string icon
+        signal clicked()
+        width: 28; height: 28; radius: 14
+        color: over.containsMouse ? Qt.lighter(Config.v.cardColor, 1.35) : Config.v.cardColor
+        scale: over.pressed ? 0.9 : 1
+        Behavior on scale { NumberAnimation { duration: 90 } }
+        Glyph { anchors.centerIn: parent; source: button.icon; size: 16 }
+        MouseArea { id: over; anchors.fill: parent; hoverEnabled: true; onClicked: button.clicked() }
     }
     component Presets: Flow {
         id: presets

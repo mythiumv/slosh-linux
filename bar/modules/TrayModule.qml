@@ -19,14 +19,13 @@ Grid {
         // Sized rather than hidden: a hidden module would not notice it appearing
         blobbed: root.more
         tip: Ui.sheet === "tray" ? "" : "Hidden icons"
-        width: root.more ? Config.v.trayIconSize + 6 : 0
-        height: root.more ? Config.v.trayIconSize + 8 : 0
+        width: root.more ? Math.max(Config.v.trayArrowSize + 12, 22) : 0
+        height: root.more ? Math.max(Config.v.trayArrowSize, Config.v.trayIconSize) + 8 : 0
         onGesture: name => { if (name === "left") Ui.toggle("tray", bar, middle()); else if (name === "right") Ui.openSettings("system"); }
-        Glyph {
+        Chevron {
             visible: root.more
             anchors.centerIn: parent
-            source: "go-up-symbolic"
-            size: Math.round(Config.v.trayIconSize * 0.9)
+            size: Config.v.trayArrowSize
             scale: arrow.grow
             // Points where the popup appears, and back once it is open
             rotation: ({ bottom: 0, left: 90, top: 180, right: 270 })[Config.v.edge] + (Ui.sheet === "tray" && Ui.screen === root.bar.screen ? 180 : 0)

@@ -54,6 +54,10 @@ add("look", "Panels", [
     real("panelOpacity", "Panel opacity", 1, 0.3, 1),
     int("panelCorner", "Panel corners", 24, 0, 40, "px")
 ]);
+add("look", "Settings window", [
+    bool("ownTitlebar", "Slosh titlebar", true, "Off brings back Plasma's"),
+    choice("titleButtons", "Window buttons", "right", ["left", "right"])
+]);
 
 add("motion", "Feel", [
     bool("animations", "Animations", true),
@@ -103,6 +107,7 @@ add("bar", "Behavior", [
 ]);
 
 add("apps", "Start", [
+    bool("startClear", "Transparent start background", false, "Only the icon, without its pill. Works while Start has a pill of its own"),
     text("startIcon", "Start icon", "archlinux-logo", "Icon name or a picture's full path"),
     bool("startPlain", "One color", true, "Draws an icon in the text color. Pictures keep their colors"),
     int("startSize", "Start icon size", 24, 12, 64, "px"),
@@ -177,6 +182,8 @@ add("stats", "Panel", [
 add("clock", "Clock", [
     text("clockFormat", "Time", "HH:mm", "HH:mm, h:mm AP, HH:mm:ss"),
     text("dateFormat", "Date", "dd-MMM-yy", "Empty hides it"),
+    int("clockSize", "Time size", 11, 7, 30, "px"),
+    int("dateSize", "Date size", 10, 7, 30, "px"),
     bool("clockBold", "Bold time", false)
 ]);
 add("clock", "Weather", [
@@ -189,6 +196,8 @@ add("system", "Tray", [
     bool("trayArrow", "Tuck icons behind an arrow", true),
     text("trayKeep", "Always on the bar", "", "Parts of names, separated by commas. Ctrl+click an icon does the same"),
     int("trayIconSize", "Icon size", 18, 10, 48, "px"),
+    int("trayArrowSize", "Arrow size", 11, 6, 40, "px"),
+    choice("trayStyle", "Icon look", "one color", ["one color", "original"], "Original still follows black and white icons"),
     int("trayGap", "Icon spacing", 12, 0, 40, "px"),
     text("trayHidden", "Never show", "", "Parts of names, separated by commas")
 ]);

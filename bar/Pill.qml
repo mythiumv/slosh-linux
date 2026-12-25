@@ -9,6 +9,8 @@ Item {
     required property var modelData     // { side, modules }
     readonly property string side: modelData.side
     readonly property real content: bar.upright ? flow.height : flow.width
+    // Start without a background: only the blob is drawn there
+    readonly property bool clear: Config.v.startClear && modelData.modules.length === 1 && modelData.modules[0] === "start"
     readonly property real wanted: content < 1 ? 0 : Math.max(content + 2 * Config.v.pillPad, Config.v.thickness)
 
     // Along the edge, in bar coordinates

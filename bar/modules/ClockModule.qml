@@ -14,7 +14,7 @@ Target {
     Column {
         id: col
         anchors.centerIn: parent
-        Txt { anchors.horizontalCenter: parent.horizontalCenter; text: Qt.formatDateTime(clock.date, Config.v.clockFormat); font.bold: Config.v.clockBold; font.features: ({ tnum: 1 }) }
-        Txt { anchors.horizontalCenter: parent.horizontalCenter; text: Qt.formatDateTime(clock.date, Config.v.dateFormat); visible: text !== "" && !bar.upright; size: 11 }
+        Txt { anchors.horizontalCenter: parent.horizontalCenter; text: Qt.formatDateTime(clock.date, Config.v.clockFormat); size: Config.v.clockSize; font.bold: Config.v.clockBold; font.features: ({ tnum: 1 }) }
+        Txt { anchors.horizontalCenter: parent.horizontalCenter; text: Qt.formatDateTime(clock.date, Config.v.dateFormat); visible: text !== "" && !bar.upright; size: Config.v.dateSize }
     }
 }

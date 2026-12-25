@@ -25,6 +25,7 @@ Singleton {
         sheet = "";
         toggle("menu", bar, at);
     }
+    function reopen() { Qt.callLater(() => { settings = false; Qt.callLater(() => settings = true); }); }
     function openSettings(where) {
         if (where) page = where;
         settings = true;

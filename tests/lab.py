@@ -1,5 +1,5 @@
 """Audio Lab on a sound server of its own, where nothing can be heard. Only through nested.sh:
-tests/nested.sh 1 "python3 $PWD/tests/lab.py eq|tone|presets|boost|most|pitch|distort|moods|phones|apps|voice|own|share|page|bands"
+tests/nested.sh 1 "python3 $PWD/tests/lab.py eq|tone|presets|boost|most|pitch|distort|moods|phones|apps|viz|slider|voice|own|share|page|bands"
 """
 import array, json, math, os, re, signal, struct, subprocess, sys, time, wave
 HERE = os.path.dirname(os.path.abspath(__file__)); R = os.environ["XDG_RUNTIME_DIR"]
@@ -45,6 +45,14 @@ def graph():
     return sorted({(n.get(o["info"]["output-node-id"]), n.get(o["info"]["input-node-id"])) for o in d if o["type"].endswith(":Link")})
 def defaults(): return sorted(re.findall(r"key:'(default\.audio\.\w+)' value:'(.*?)'", sh("pw-metadata", "-n", "default")))
 def children(): return [l for l in sh("ps", "-eo", "pid,args").splitlines() if R in l and re.search(r"pipewire -c|pw-loopback", l) and "ps -eo" not in l] + [l for l in sh("ps", "-eo", "pid,args").splitlines() if "slosh_hear_in" in l and open(f"/proc/{l.split()[0]}/cgroup").read() == open("/proc/self/cgroup").read()]
+# The visualizer's helper, built here
+B = R + "/bin"; os.makedirs(B); os.environ["SLOSH_BIN"] = B
+if len(sys.argv) > 1 and sys.argv[1] == "viz": subprocess.run(["gcc", "-O2", "-I/usr/include/pipewire-0.3", "-I/usr/include/spa-0.2", "-D_REENTRANT", "-o", B + "/slosh-bands", os.path.dirname(HERE) + "/sound/bands.c", "-lpipewire-0.3", "-lm"], check=True)
+# A little AutoEQ of our own, so that no test goes online
+os.environ["SLOSH_AUTOEQ"] = f"file://{R}/autoeq"; os.makedirs(R + "/autoeq/tester/over ear/Zeta One"); os.makedirs(R + "/autoeq/tester/over ear/Zeta Two")
+open(R + "/autoeq/INDEX.md", "w").write("# Index\n- [Zeta One](./tester/over%20ear/Zeta%20One) by tester on rig\n- [Zeta Two](./tester/over%20ear/Zeta%20Two) by tester on rig\n- [Evil](./../../etc) by nobody\n")
+open(R + "/autoeq/tester/over ear/Zeta One/Zeta One ParametricEQ.txt", "w").write("Preamp: -6.0 dB\nFilter 1: ON LSC Fc 105 Hz Gain 6.0 dB Q 0.70\nFilter 2: ON PK Fc 1000 Hz Gain -4.0 dB Q 2.00\nFilter 3: ON HSC Fc 8000 Hz Gain 5.0 dB Q 0.70\n")
+open(R + "/autoeq/tester/over ear/Zeta Two/Zeta Two ParametricEQ.txt", "w").write("Preamp: -3.0 dB\nFilter 1: ON PK Fc 250 Hz Gain 3.0 dB Q 1.00\n")
 exec(open(HERE + "/mouse.py").read().split("pills=st()")[0].replace("__file__", "HERE + '/x.py'", 1))
 SHOT = os.environ.get("SHOTS")
 def shot(n):
@@ -158,6 +166,60 @@ if PART == "moods":
         ok(f"{fx} is heard", good and peak <= 1 and act("")["problem"] == "" and rms(l) > rms(x) * .15, (h, peak, act("")["problem"]))
     put("outFx", "none", 5.5); ok("and none is nothing", not children(), children()); song.kill()
 
+if PART == "phones":
+    T = [31, 250, 1000, 12000]; tones("song", T, 2000); song = play("song"); time.sleep(1); x = record()[0]; plain = {hz: size(x, hz) for hz in T}
+    H = lambda: act("")["headphones"]; default = lambda n: (sh("wpctl", "set-default", str(node(n))), time.sleep(1.6))
+    ok("nothing is loaded by itself", not os.path.exists(os.environ.get("SLOSH_CONFIG", R) + "/autoeq.md"), os.listdir(R))
+    act("phones", "zeta"); time.sleep(1); f = H()["found"]; ok("a search finds them", [x["name"] for x in f] == ["Zeta One", "Zeta Two"], H()); act("phones", "evil"); time.sleep(.4); ok("a path out of the list is not offered", H()["found"] == [], H()["found"])
+    act("phones", "zeta one"); time.sleep(.3); act("phone", "0"); time.sleep(3); h = heard(plain, T); ok("the profile is heard: shelves, a band and its preamp", near(h[31], 0, .5) and near(h[250], -5.7, .8) and near(h[1000], -10, .5) and near(h[12000], -1.5, .8), h); one = H()["name"]
+    act("link", "1"); default("real_b"); ok("it goes when another output comes", H()["name"] == "" and H()["output"] == "real_b", H())
+    act("phones", "zeta two"); time.sleep(.3); act("phone", "0"); time.sleep(.8); two = H()["name"]; default("real_a"); ok("and comes back with its own", H()["name"] == one and two != one, (H()["name"], two))
+    default("real_b"); ok("the one before returns", H()["name"] == two, H()["name"]); default("real_a")
+    put("headphones", "", 1.5); ok("what you change by hand stays", H()["name"] == "" and H()["linked"] == one, H()); default("real_b"); default("real_a"); ok("until the output changes again", H()["name"] == one, H())
+    sh("pw-cli", "destroy", str(node("real_a"))); time.sleep(2); ok("unplugging counts too", H()["output"] == "real_b" and H()["name"] in ("", two), H()); device("real_a", "Audio/Sink", 1000); time.sleep(2.2); ok("and plugging in", H()["name"] == one, H())
+    open(R + "/My curve.txt", "w").write("GraphicEQ: 20 0; 100 0; 500 -6; 2000 -6; 8000 0; 20000 0"); act("import", f"file://{R}/My%20curve.txt"); time.sleep(2); h = heard(plain, T); ok("a GraphicEQ file of your own", H()["name"] == "My curve" and near(h[1000], -6, 1) and near(h[31], 0, 1), (H()["name"], h))
+    open(R + "/junk.txt", "w").write("hello"); act("import", R + "/junk.txt"); time.sleep(.5); ok("a wrong file is refused", H()["problem"] != "" and H()["name"] == "My curve", H()); ok("a shared profile leaves the headphones out", "My curve" not in json.dumps(json.loads(call("slosh", "export") or "{}")) if "export" in call("show") else True)
+    shot("lab-phones"); song.kill()
+
+if PART == "apps":
+    tones("song", [440], 2000); tones("game", [1000], 2000); song = play("song"); game = play("game"); time.sleep(1); put("eqOn", True, 0); call("slosh", "page", "lab"); act("tab", "apps"); time.sleep(3)
+    to = lambda a: sorted({l[1] for l in graph() if l[0] == a}); ok("both go through the effects", to("song") == ["slosh_eq"] == to("game"), graph())
+    act("route", "song real_b"); time.sleep(1.2); ok("an output of its own, past the effects", to("song") == ["real_b"] and to("game") == ["slosh_eq"], graph()); shot("lab-apps")
+    song.kill(); song.wait(); time.sleep(1); shot("lab-apps-silent"); song = play("song"); time.sleep(1.8); ok("remembered when the app comes back", to("song") == ["real_b"], graph())
+    call("slosh", "close"); time.sleep(.5); song.kill(); song.wait(); time.sleep(.6); song = play("song"); time.sleep(1.8); ok("with the page closed too", to("song") == ["real_b"], graph())
+    sh("pw-cli", "destroy", str(node("real_b"))); time.sleep(1.5); ok("without the device it plays on the default", to("song") == ["slosh_eq"], graph()); device("real_b", "Audio/Sink", 900); time.sleep(2); ok("and returns with it", to("song") == ["real_b"], graph())
+    call("slosh", "quick"); time.sleep(1.2); shot("lab-quick-apps"); t = json.loads(call("probe", "tiles")); s = t["spots"]["volume"]; ok("quick settings shows the apps right away", near(s[3], 42 + 2 * 48, 2), s)
+    x, y = s[0] + s[2] / 2 - 21, s[1] - s[3] / 2 + 48 + 48 + 21; mouse(f"m {x} {y} w 80 d 272 w 40 u 272 w 1000"); shot("lab-quick-pick"); t = json.loads(call("probe", "tiles")); u = t["spots"]["volume"]; ok("an app's button shows the outputs", near(u[3], s[3] + 3 * 32 + 6, 2), u)
+    top = u[1] - u[3] / 2 + 48 + 48 + 48; mouse(f"m {u[0]} {top + 16} w 80 d 272 w 40 u 272 w 1500"); ok("and Default puts it back", to("song") == ["slosh_eq"] and act("")["routes"] == {}, (graph(), act("")["routes"])); song.kill(); game.kill()
+
+if PART == "viz":
+    V = lambda: json.loads(call("probe", "part", "bands")); mine = lambda: [int(l.split()[0]) for l in sh("ps", "-eo", "pid,args").splitlines() if B + "/slosh-bands" in l and "ps -eo" not in l]
+    def used(pid): f = open(f"/proc/{pid}/stat").read().rsplit(")", 1)[1].split(); return int(f[11]) + int(f[12])
+    def state(n): return next(o["info"]["state"] for o in json.loads(sh("pw-dump")) if o["type"].endswith(":Node") and o["info"]["props"].get("node.name") == n)
+    time.sleep(1); ok("in silence it is not there, and the output sleeps", not V()["on"] and len(mine()) == 1 and state("real_a") == "suspended", (V(), mine(), state("real_a")))
+    a, b = used(q.pid), used(mine()[0]); time.sleep(6); print(f"     silence: Slosh {(used(q.pid) - a) / 6:.1f}%, its helper {(used(mine()[0]) - b) / 6:.1f}% of a core")
+    tones("low", [60], 6000); tones("high", [9000], 6000, 30); tones("ding", [800], 6000, 1)
+    p = play("ding"); p.wait(); time.sleep(.3); ok("a short sound does not move the bar", not V()["on"], V())
+    p = play("low"); time.sleep(2.6); l = V(); top = lambda l: l["levels"].index(max(l["levels"])); ok("a low note is on the left", l["on"] and top(l) < 4, l); shot("viz-low"); p.kill(); p = play("high"); time.sleep(1.2); l = V(); ok("a high one on the right", l["on"] and top(l) > 18, l); shot("viz-high"); p.kill()
+    # Something that moves like music: six notes, each with a beat of its own
+    with wave.open(R + "/music.wav", "wb") as o: o.setnchannels(2); o.setsampwidth(2); o.setframerate(48000); o.writeframes(b"".join(struct.pack("<hh", *[int(sum(3500 / (1 + k / 2) * math.sin(2 * math.pi * hz * i / 48000) * (1 - (i / 48000 * (2 + k)) % 1) ** 2 for k, hz in enumerate((60, 150, 400, 1100, 3000, 8000))))] * 2) for i in range(48000 * 4)) * 12)
+    p = play("music"); time.sleep(3); shot("viz-music")
+    a, b = used(q.pid), used(mine()[0]); time.sleep(6); print(f"     music: Slosh {(used(q.pid) - a) / 6:.1f}%, its helper {(used(mine()[0]) - b) / 6:.1f}% of a core")
+    for edge in ("left", "top", "right"): put("edge", edge, 1); shot("viz-" + edge); ok(f"it stays along the {edge} edge", V()["on"] and V()["watchers"] == 1, V())
+    put("edge", "bottom", .8); put("trayViz", False, 1); ok("switched off, nothing listens", not mine() and V()["watchers"] == 0, (mine(), V()))
+    a = used(q.pid); time.sleep(6); print(f"     music, switched off: Slosh {(used(q.pid) - a) / 6:.1f}% of a core"); put("trayViz", True, 2.6); ok("and on again", len(mine()) == 1 and V()["on"], V())
+    put("hide", "auto-hide", 3); ok("nor for a hidden bar", not mine(), (mine(), V())); put("hide", "always", 1.6)
+    put("eqOn", True, 2); put("eqGains", "0,0,0,0,0,0,0,0,12,12", 1); ok("it shows the output, after the equalizer", ("real_a", "slosh_bands") in graph(), graph()); put("eqOn", False, 1)
+    p.kill(); time.sleep(5.5); ok("it leaves when the music ends", not V()["on"], V())
+
+if PART == "looks":     # Only pictures, of every tab
+    tones("song", [62, 440, 3000], 3000); song = play("song"); put("eqOn", True, 0); act("use", "Punchy bass"); put("vocals", 60, 0); act("sliderBoost", "bass"); put("bass", 230, 0); put("reverb", 25, 0); put("outFx", "concert hall", 0); act("saveLab", "Big room"); act("phones", "zeta"); time.sleep(.8); act("phone", "0"); act("boost", "1"); act("volume", "1.6")
+    call("slosh", "page", "lab"); time.sleep(3)
+    for t in ("sound", "headphones", "apps", "mic"): act("tab", t); time.sleep(.8); shot("tab-" + t)
+    act("tab", "sound"); time.sleep(.3)
+    for i, y in enumerate((480, 900, 2000)): call("probe", "act", "settings", "scroll", str(y)); time.sleep(.5); shot(f"tab-sound-{i + 1}")
+    song.kill()
+
 if PART == "voice":
     T = [100, 300, 1000, 3000, 5000]; v = speak([100, 1000, 5000]); more = [50, 960, 1040]
     plain = levels(T + more); clean = graph(); got = {}
@@ -208,16 +270,26 @@ if PART == "share":
     os.kill(q.pid, signal.SIGKILL); q.wait(); time.sleep(.8); nothing_left("killing Slosh ends its filters"); g = graph(); h = levels(T); ok("and the sound is as before", {l for l in g if "slosh" in str(l)} == set() and near(h[1000], 2000, 60) and h[700] < 20 and defaults() == before, (g, clean, h))
 
 if PART == "bands":     # With the pointer. The settings window is in the middle of the screen.
-    call("slosh", "page", "lab"); time.sleep(2); X, Y = lambda i: 738 + 70 * i, 414
+    call("slosh", "page", "lab"); time.sleep(2); X, Y = lambda i: 738 + 70 * i, 458
     g = lambda: act("")["gains"]; tap = "d 272 w 30 u 272 "
     mouse(f"m {X(2)} {Y} w 100 d 272 w 40 m {X(2)} {Y - 20} w 30 m {X(2)} {Y - 34} w 60 u 272 w 200"); a = g(); ok("a band drags", 5 <= a[2] <= 7 and sum(map(abs, a)) == a[2], a)
     mouse(f"m {X(7)} {Y - 34} w 60 {tap}w 600"); a = g(); ok("a click on the line sets it", 5 <= a[7] <= 7, a)
     mouse(f"m {X(2)} {Y} w 60 d 272 w 40 m {X(2)} 60 w 60 u 272 w 200"); a = g(); ok("it stops at the end", a[2] == 12, a)
     mouse(f"m {X(4)} {Y} w 60 s 1 w 60 s 1 w 60 s 1 w 200"); a = g(); down = a[4]; ok("scrolling moves it in small steps", abs(down) == 1.5, a)
     mouse(f"s -1 w 60 s -1 w 60 s -1 w 200"); ok("and back", g()[4] == 0, g()); shot("lab-bands")
-    keep = g(); mouse(f"m 778 611 w 100 {tap}w 200 k 50 w 30 k 23 w 30 k 49 w 30 k 18 w 200 m 893 611 w 100 {tap}w 500"); a = act(""); ok("a preset is saved from the page", a["own"] == ["mine"] and a["preset"] == "mine", (a["own"], a["preset"])); shot("lab-saved")
+    keep = g(); mouse(f"m 778 691 w 100 {tap}w 200 k 50 w 30 k 23 w 30 k 49 w 30 k 18 w 200 m 905 691 w 100 {tap}w 500"); a = act(""); ok("a preset is saved from the page", a["own"] == ["mine"] and a["preset"] == "mine", (a["own"], a["preset"])); shot("lab-saved")
     mouse(f"m {X(2)} {Y - 68} w 60 {tap}w 60 {tap}w 500"); ok("a double click puts it back to 0", g()[2] == 0 and act("")["preset"] == "", g()); act("use", "mine"); time.sleep(.3); ok("and the preset brings it back", g() == keep, g())
     call("slosh", "close"); nothing = children(); ok("nothing runs while it is off", not nothing, nothing)
+
+if PART == "slider":    # With the pointer: Bass Boost and Bass, below the equalizer
+    call("slosh", "page", "lab"); time.sleep(2); call("probe", "act", "settings", "scroll", "480"); time.sleep(.6); get = lambda k: float(call("slosh", "get", k)); BOOST, BASS = 322, 374
+    def press(x, y, wait=350): mouse(f"m {x} {y} w 80 d 272 w 40 u 272 w {wait}")
+    press(1233, BASS); press(1233, BASS); a = get("bass"); press(1009, BASS); ok("plus and minus go by 5", (a, get("bass")) == (10, 5), (a, get("bass")))
+    mouse(f"m 1121 {BASS} w 80 d 272 w 60 " + " ".join(f"m {1121 + i} {BASS} w 25" for i in range(1, 31)) + " w 60 u 272 w 300"); a = get("bass"); ok("dragging is free of the steps", 40 < a < 65 and a % 5 != 0, a)
+    mouse(f"m 1296 {BASS} w 80 d 272 w 40 u 272 w 60 d 272 w 40 u 272 w 60 d 272 w 40 u 272 w 200 k 3 w 30 k 4 w 30 k 52 w 30 k 6 w 30 k 28 w 400"); ok("any decimal can be typed", get("bass") == 23.5, get("bass")); shot("lab-slider")
+    mouse(f"m 1296 {BASS} w 80 d 272 w 40 u 272 w 60 d 272 w 40 u 272 w 60 d 272 w 40 u 272 w 200 k 10 w 30 k 10 w 30 k 10 w 30 k 28 w 400"); ok("too much ends at the limit", get("bass") == 150, get("bass"))
+    press(1372, BASS); press(1233, BASS); a = get("bass"); mouse(f"m 1121 {BASS} w 80 d 272 w 60 m 1300 {BASS} w 60 u 272 w 300"); ok("Boost goes further", (a, get("bass")) == (155, 400), (a, get("bass"))); press(1372, BASS); ok("and without it the value comes back", get("bass") == 150, get("bass"))
+    press(974, BASS); ok("the arrow is the way back", get("bass") == 0, get("bass")); press(1009, BOOST); ok("minus stops at the end", get("bassBoost") == 0, get("bassBoost")); time.sleep(5)
 
 if PART == "page":
     tones("song", [440], 2000); song = play("song"); time.sleep(.5)
@@ -232,7 +304,7 @@ if PART == "page":
     def press(id, b=272): s = t["spots"][id]; mouse(f"m {s[0]} {s[1]} w 80 d {b} w 40 u {b} w 700")
     press("equalizer"); ok("its tile turns it off", call("slosh", "get", "eqOn") == "false"); press("equalizer"); ok("and on", call("slosh", "get", "eqOn") == "true")
     press("micfx"); e = call("slosh", "get", "micFx"); press("micfx"); ok("so does the effect's", e == '"robot"' and call("slosh", "get", "micFx") == '"none"', e)
-    s = t["spots"]["volume"]; mouse(f"m {s[0] + s[2] / 2 - 21} {s[1]} w 80 d 272 w 40 u 272 w 1100"); u = json.loads(call("probe", "tiles")); shot("lab-mixer"); ok("the arrow shows the outputs and the apps", near(u["spots"]["volume"][3], 42 + 2 * 32 + 6 + 48, 2), (s, u["spots"]["volume"]))
+    s = t["spots"]["volume"]; mouse(f"m {s[0] + s[2] / 2 - 21} {s[1] - s[3] / 2 + 21} w 80 d 272 w 40 u 272 w 1100"); u = json.loads(call("probe", "tiles")); shot("lab-mixer"); ok("the arrow shows the outputs and the apps", near(u["spots"]["volume"][3], 42 + 2 * 32 + 6 + 48, 2), (s, u["spots"]["volume"]))
     x, y = u["spots"]["volume"][0], u["spots"]["volume"][1] + u["spots"]["volume"][3] / 2 - 27; mouse(f"m {x} {y} w 80 d 272 w 40 u 272 w 600"); a = act("")["apps"]; ok("an app's slider works", len(a) == 1 and .3 < a[0][2] < .7, a)
     call("slosh", "close"); time.sleep(.4); call("slosh", "quick"); time.sleep(1); t = json.loads(call("probe", "tiles")); press("equalizer", 273); ok("a right click opens the page", call("probe", "page") == "lab" and st()["sheet"] == "", call("probe", "page"))
     put("eqOn", False); put("micFx", "none"); call("slosh", "close"); time.sleep(5.5); nothing_left("closed and off, nothing runs")

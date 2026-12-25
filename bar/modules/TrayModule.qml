@@ -9,8 +9,20 @@ Grid {
     id: root
     required property var bar
     readonly property bool more: Tray.behind.length > 0
-    columns: bar.upright ? 1 : Math.max(icons.count + (more ? 1 : 0), 1)
+    readonly property bool lively: Config.v.trayViz && Bands.on
+    columns: bar.upright ? 1 : Math.max(icons.count + (more ? 1 : 0) + (lively ? 1 : 0), 1)
     spacing: Math.max(Config.v.trayGap - 6, 0)
+    Target {        // What is playing
+        place: "tray"
+        bar: root.bar
+        custom: true
+        blobbed: root.lively
+        tip: "Audio Lab"
+        width: root.lively ? spectrum.implicitWidth + 10 : 0
+        height: root.lively ? spectrum.implicitHeight + 8 : 0
+        onGesture: name => { if (name === "left") Ui.openSettings("lab"); else if (name === "right") Ui.openSettings("system", "trayViz"); }
+        Spectrum { id: spectrum; anchors.centerIn: parent; bar: root.bar; wanted: Config.v.trayViz; bars: Config.v.trayVizBars; tall: 18; visible: root.lively; scale: parent.grow }
+    }
     Target {
         id: arrow
         place: "tray"

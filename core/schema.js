@@ -22,7 +22,7 @@ const categories = [
 ];
 
 // Audio Lab's own pages, and the groups on each
-const tabs = [["sound", "Sound", ["Equalizer", "Tone", "Effects", "Sound Boost", "Boost limits"]], ["headphones", "Headphones", ["Headphones"]], ["apps", "Apps", ["Apps"]],
+const tabs = [["sound", "Sound", ["Equalizer", "Tone", "Effects", "Sound Boost", "Boost limits"]], ["headphones", "Headphones", ["Headphones"]], ["apps", "Apps", ["App volumes"]],
     ["mic", "Microphone", ["Microphone effect", "Your own effect", "Share sound into the microphone", "Levels"]]];
 const S = [];
 // Shown by a page's own controls instead of as a row, but still found by search
@@ -36,6 +36,12 @@ function bool(key, label, def, hint) { return { key, label, type: "bool", def, h
 function int(key, label, def, min, max, unit, hint) { return { key, label, type: "int", def, min, max, unit, hint }; }
 function real(key, label, def, min, max, hint) { return { key, label, type: "real", def, min, max, hint }; }
 function color(key, label, def, hint) { return { key, label, type: "color", def, hint }; }
+function percent(key, label, def, min, max, hint) { return { key, label, type: "real", def, min, max, unit: "%", hint }; }
+// How far a slider's minus and plus go
+function step(s) {
+    const size = s.max - s.min;
+    return s.step ?? (s.unit === "%" ? 5 : s.type === "int" ? size >= 100 ? 5 : 1 : size >= 20 ? 0.5 : size >= 5 ? 0.1 : size >= 0.5 ? 0.05 : 0.01);
+}
 function text(key, label, def, hint) { return { key, label, type: "text", def, hint }; }
 // An Audio Lab slider: `low` to `high`, or as far as its Boost limit goes. `far` is the most a limit can be.
 function slider(key, label, def, low, high, far, unit, hint) { return { key, label, type: "real", def, min: low < 0 ? -far : low, max: far, low, high, step: unit === "%" ? 5 : 0.5, unit, hint }; }
@@ -189,7 +195,7 @@ add("media", "Song", [
     text("mediaPlayer", "Preferred player", "", "Part of its name, such as spotify or riff")
 ]);
 add("media", "Visualizer", [
-    int("vizBars", "Bars", 16, 4, 64)
+    int("vizBars", "Bars", 16, 4, 64, "", "For the module you can add under Layout")
 ], [
     int("vizBarWidth", "Bar width", 3, 1, 12, "px"),
     real("vizGain", "Gain", 1.4, 0.2, 6),
@@ -240,14 +246,14 @@ add("lab", "Boost limits", [], [
     int("reverbLimit", "Reverb", 400, 100, 600, "%"),
     int("pitchLimit", "Pitch", 24, 12, 24, "semitones")
 ]);
-add("lab", "Apps", [
+add("lab", "App volumes", [
     bool("quickMixer", "App volumes in quick settings", true, "Under Volume")
 ]);
 add("lab", "Microphone effect", [
     drawn(choice("micFx", "Effect", "none", ["none", "potato", "microwave", "walkie-talkie", "robot", "underwater", "phone", "your own"], "Every app that listens to your microphone hears it")),
-    int("fxAmount", "Strength", 100, 0, 100, "%", "How much of it replaces your plain voice")
+    percent("fxAmount", "Strength", 100, 0, 100, "How much of it replaces your plain voice")
 ], [
-    int("fxGain", "Voice loudness", 100, 0, 400, "%")
+    percent("fxGain", "Voice loudness", 100, 0, 400)
 ]);
 add("lab", "Your own effect", [
     int("fxLow", "Cut below", 80, 0, 2000, "Hz", "0 cuts nothing"),
@@ -264,11 +270,11 @@ add("lab", "Your own effect", [
 add("lab", "Share sound into the microphone", [
     drawn(bool("shareOn", "Share app sound", false, "Others hear the apps you pick along with your voice")),
     drawn(text("shareApps", "Shared apps", "", "Program names, separated by commas")),
-    int("shareLevel", "Loudness of the apps", 100, 0, 200, "%"),
-    int("shareVoice", "Loudness of your voice", 100, 0, 200, "%")
+    percent("shareLevel", "Loudness of the apps", 100, 0, 200),
+    percent("shareVoice", "Loudness of your voice", 100, 0, 200)
 ]);
 add("lab", "Levels", [
-    int("micMax", "Highest microphone volume", 100, 100, 500, "%", "Above 100 boosts a quiet microphone"),
+    percent("micMax", "Highest microphone volume", 100, 100, 500, "Above 100 boosts a quiet microphone"),
     drawn(int("micLockAt", "Locked microphone volume", 100, 0, 500, "%"))
 ], [
     bool("micLock", "Lock the microphone volume", false, "Puts it back when an app changes it")
@@ -322,12 +328,14 @@ add("clock", "Weather", [
 
 add("system", "Tray", [
     bool("trayArrow", "Tuck icons behind an arrow", true),
+    bool("trayViz", "Small visualizer", true, "Next to the arrow while something plays. A click opens Audio Lab"),
     text("trayKeep", "Always on the bar", "", "Parts of names, separated by commas. Ctrl+click an icon does the same"),
     choice("trayStyle", "Icon look", "one color", ["one color", "original"], "Original still follows black and white icons")
 ], [
     int("trayIconSize", "Icon size", 18, 10, 48, "px"),
     int("trayArrowSize", "Arrow size", 11, 6, 40, "px"),
     int("trayGap", "Icon spacing", 12, 0, 40, "px"),
+    int("trayVizBars", "Visualizer bars", 7, 3, 24),
     text("trayHidden", "Never show", "", "Parts of names, separated by commas")
 ]);
 add("system", "Notifications", [
@@ -472,6 +480,7 @@ need("slingshotDelay flight recoil", "Turn on Slingshot and Animations first", v
 need("hideDelay", "Set Visibility to auto-hide or over windows first", v => v.hide !== "always");
 need("windowGap", "Set Visibility to always first", v => v.hide === "always");
 need("startPlain", "Only for an icon name, not for a picture", v => !v.startIcon.includes("/"));
+need("trayVizBars", "Turn on Small visualizer first", v => v.trayViz);
 need("titleWidth", "Turn on Show window titles, or add Window title under Layout", v => v.appTitles || JSON.stringify(v.layout).includes('"title"'));
 need("mediaArt mediaArtist mediaWidth mediaButtons mediaProgress mediaHidePaused", "Turn off Hide the player first", v => !v.mediaHidden);
 need("mediaSpin", "Needs the player, Album art and Animations", v => !v.mediaHidden && v.mediaArt && v.animations);

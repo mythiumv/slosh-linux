@@ -42,7 +42,7 @@ FloatingWindow {
     // What the open page shows, or what was found
     readonly property var found: query ? Schema.find(query) : []
     readonly property var groups: {
-        const at = query ? found.map(s => [s.section, s.group]) : Schema.groups(Ui.page).map(g => [Ui.page, g]), seen = {};
+        const at = query ? found.map(s => [s.section, s.group]) : Schema.groups(Ui.page).filter(g => Ui.page !== "lab" || Schema.tabs.find(t => t[0] === Ui.tab)[2].includes(g)).map(g => [Ui.page, g]), seen = {};
         return at.map(a => ({ id: a.join("/"), section: a[0], group: a[1] })).filter(g => seen[g.id] ? false : seen[g.id] = true);
     }
     property var open: ({})         // Groups whose More is open
@@ -79,6 +79,7 @@ FloatingWindow {
     }
     function act(what, value) {
         if (what === "find") find.input.text = value;
+        else if (what === "scroll") scroll.contentY = Math.min(+value, scroll.contentHeight - scroll.height);
         else if (what === "turn") cards.itemAt(groups.findIndex(g => g.id === value)).turn();
         else if (what === "follow") cards.itemAt(groups.findIndex(g => g.id === value)).follow();
     }
@@ -189,7 +190,7 @@ FloatingWindow {
                         : open ? every : Schema.rows(modelData.section, modelData.group, Config.v, false, root.kept)
                     hidden: root.query ? 0 : every.length - rows.length
                     onTurn: root.turn(modelData.id)
-                    onFollow: { const g = modelData, key = rows[0].drawn ? "" : rows[0].key; find.input.text = ""; Ui.openSettings(g.section, key); }
+                    onFollow: { const g = modelData, key = rows[0].drawn ? "" : rows[0].key; find.input.text = ""; if (g.section === "lab") Ui.tab = Schema.tabs.find(t => t[2].includes(g.group))[0]; Ui.openSettings(g.section, key); }
                 }
             }
         }

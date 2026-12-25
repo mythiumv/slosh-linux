@@ -108,12 +108,24 @@ function nameOf(values, freqs, own) {
     return "";
 }
 // How many dB a peaking band adds at f, the way PipeWire computes it
-function band(f, center, q, db) {
+function band(f, center, q, db, label) {
     const rate = 48000, a = Math.pow(10, db / 40), w0 = 2 * Math.PI * Math.min(center, rate * 0.49) / rate, w = 2 * Math.PI * f / rate;
-    const alpha = Math.sin(w0) / (2 * q), c = -2 * Math.cos(w0);
+    const alpha = Math.sin(w0) / (2 * q), cos = Math.cos(w0);
     const size = (b0, b1, b2) => Math.pow(b0 + b1 * Math.cos(w) + b2 * Math.cos(2 * w), 2) + Math.pow(b1 * Math.sin(w) + b2 * Math.sin(2 * w), 2);
-    return 10 * Math.log10(size(1 + alpha * a, c, 1 - alpha * a) / size(1 + alpha / a, c, 1 - alpha / a));
+    if (label === "bq_lowshelf" || label === "bq_highshelf") {
+        const c = label === "bq_lowshelf" ? cos : -cos, up = a + 1, down = a - 1, slope = 2 * Math.sqrt(a) * alpha;
+        const sign = label === "bq_lowshelf" ? 1 : -1;
+        return 10 * Math.log10(size(a * (up - down * c + slope), sign * 2 * a * (down - up * c), a * (up - down * c - slope)) / size(up + down * c + slope, sign * -2 * (down + up * c), up + down * c - slope));
+    }
+    return 10 * Math.log10(size(1 + alpha * a, -2 * cos, 1 - alpha * a) / size(1 + alpha / a, -2 * cos, 1 - alpha / a));
 }
+function bandsAt(f, bands) { return bands.reduce((sum, b) => b.gain ? sum + band(f, b.freq, b.q, b.gain, b.label) : sum, 0); }
+// All that changes the tone, as bands
+function toneBands(p) {
+    return [{ label: "bq_lowshelf", freq: 150, q: 0.7, gain: p.bass }, { label: "bq_peaking", freq: 2600, q: 0.6, gain: p.vocals },
+        { label: "bq_highshelf", freq: 5000, q: 0.7, gain: p.treble }, { label: "bq_lowshelf", freq: 120, q: 0.9, gain: p.bassBoost }];
+}
+function eqBands(p) { return p.freqs.map((f, i) => ({ label: "bq_peaking", freq: f, q: p.q, gain: p.gains[i] })); }
 function response(f, freqs, values, q) { return values.reduce((sum, g, i) => g ? sum + band(f, freqs[i], q, g) : sum, 0); }
 
 // The sliders. What a percent means is written down here and nowhere else:
@@ -167,11 +179,7 @@ function outGraph(p) {
     const start = pair("copy");
     pair("linear", { Mult: gain(p.level) });
     for (const b of p.head) pair(b.label, { Freq: b.freq, Q: b.q, Gain: b.gain });
-    p.freqs.forEach((f, i) => pair("bq_peaking", { Freq: f, Q: p.q, Gain: p.gains[i] }));
-    pair("bq_lowshelf", { Freq: 150, Q: 0.7, Gain: p.bass });
-    pair("bq_peaking", { Freq: 2600, Q: 0.6, Gain: p.vocals });
-    pair("bq_highshelf", { Freq: 5000, Q: 0.7, Gain: p.treble });
-    pair("bq_lowshelf", { Freq: 120, Q: 0.9, Gain: p.bassBoost });
+    for (const b of eqBands(p).concat(toneBands(p))) pair(b.label, { Freq: b.freq, Q: b.q, Gain: b.gain });
     if (p.distortion > 0 || p.stay?.distortion) {
         // Pushed harder and harder into a valve, then into a wall
         const x = p.distortion / 100, push = 26 * Math.pow(x, 0.6);

@@ -67,7 +67,12 @@ Singleton {
         if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("not a settings file");
         return data;
     }
-    function exportText() { return JSON.stringify({ slosh: 2, values: Schema.clean(v) }, null, 2) + "\n"; }
+    function exportText() {
+        const values = Schema.clean(v);
+        for (const k of own) delete values[k];
+        return JSON.stringify({ slosh: 2, values: values }, null, 2) + "\n";
+    }
+    readonly property var own: ["headphones", "boostOn", "boostAt"]     // Only make sense on this computer's devices
     function importText(text) {
         try {
             const data = parse(text);
@@ -78,9 +83,9 @@ Singleton {
             delete values.actions;
             delete values.monitorApp;
             // Nor send sound to others
-            for (const k of ["shareOn", "shareApps", "micFx"]) delete values[k];
+            for (const k of ["shareOn", "shareApps", "micFx"].concat(own)) delete values[k];
             replace(Object.assign(Schema.defaults(), values,
-                { custom: v.custom, actions: v.actions, monitorApp: v.monitorApp, shareOn: v.shareOn, shareApps: v.shareApps, micFx: v.micFx }));
+                { custom: v.custom, actions: v.actions, monitorApp: v.monitorApp, shareOn: v.shareOn, shareApps: v.shareApps, micFx: v.micFx, headphones: v.headphones, boostOn: v.boostOn, boostAt: v.boostAt }));
             problem = "";
             return true;
         } catch (e) {

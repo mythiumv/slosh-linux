@@ -24,9 +24,12 @@ if PART in ("", "pages"):
     for p in mine:
         page(p); l = look(); few = rows(l); shot("set-" + p)
         ok(f"{p} opens, with {len(few)} rows", l["page"] == p and len(few) <= 10, (l["page"], len(few)))
-        for g in l["groups"]:
-            if g["hidden"]: act("turn", g["id"], .05)
-        time.sleep(.3); seen |= set(rows())
+        for tab in ("sound", "headphones", "apps", "mic") if p == "lab" else ("",):
+            if tab: call("probe", "act", "lab", "tab", tab); time.sleep(.3)
+            for g in look()["groups"]:
+                if g["hidden"]: act("turn", g["id"], .05)
+            time.sleep(.3); seen |= set(rows())
+        if p == "lab": call("probe", "act", "lab", "tab", "sound")
     where = {}
     for m in re.finditer(r'^add\("(\w+)", "[^"]+", \[(.*?)^\]\);', source, re.M | re.S):
         for k in re.findall(r'(?:key: |(?:int|real|bool|color|choice|text)\()"(\w+)"', m[2]): where[k] = m[1]

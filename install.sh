@@ -40,7 +40,7 @@ if ! command -v plasmashell >/dev/null || [[ ${XDG_CURRENT_DESKTOP:-} != *KDE* |
     exit 1
 fi
 
-missing=$(pacman -T quickshell python kirigami plasma-workspace plasma-desktop pipewire pipewire-audio libnotify gcc wayland || true)
+missing=$(pacman -T quickshell python kirigami plasma-workspace plasma-desktop pipewire pipewire-audio swh-plugins rubberband-ladspa libnotify gcc wayland || true)
 if [ -n "$missing" ]; then
     echo "Slosh needs:" $missing
     # Arch does not support installing without updating: Quickshell has to match the installed Qt
@@ -51,7 +51,7 @@ fi
 stop
 mkdir -p "$config/quickshell" "$config/autostart" "$share/applications" "$config/slosh"
 new=$(mktemp -d "$config/quickshell/.slosh-new.XXXXXX")
-for part in shell.qml core services ui bar panels settings tasks shaders scripts icons switcher paste tests; do cp -r "$here/$part" "$new/"; done
+for part in shell.qml core services ui bar panels settings tasks shaders scripts icons switcher paste sound tests; do cp -r "$here/$part" "$new/"; done
 rm -rf "$target"
 mv "$new" "$target"
 chmod 755 "$target"
@@ -63,6 +63,9 @@ for name in clip paste; do
     if gcc -O2 -o "$bin/.new" "$here/paste/$name.c" -lwayland-client 2>/dev/null; then mv -f "$bin/.new" "$bin/slosh-$name"
     else rm -f "$bin/.new"; echo "The clipboard history and pasting need gcc:  sudo pacman -S gcc wayland, then run this again."; break; fi
 done
+# And one that hears what is playing, for the visualizer
+if gcc -O2 -I/usr/include/pipewire-0.3 -I/usr/include/spa-0.2 -D_REENTRANT -o "$bin/.new" "$here/sound/bands.c" -lpipewire-0.3 -lm 2>/dev/null; then mv -f "$bin/.new" "$bin/slosh-bands"
+else rm -f "$bin/.new"; echo "The visualizer could not be built, so it stays away. Everything else works."; fi
 # Only KWin before 6.8 asks for this before it lets a program press keys
 cat > "$share/applications/slosh-paste.desktop" <<D
 [Desktop Entry]

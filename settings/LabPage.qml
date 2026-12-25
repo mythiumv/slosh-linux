@@ -1,10 +1,12 @@
 import QtQuick
 import QtQuick.Shapes
+import QtQuick.Dialogs
 import Quickshell
 import qs.core
 import qs.services
 import qs.ui
 import "../core/lab.js" as L
+import "../core/schema.js" as Schema
 
 Column {
     id: root
@@ -30,9 +32,62 @@ Column {
         Column { id: inside; x: 18; y: (hint.visible ? hint.y + hint.height : head.y + head.height) + 12; width: card.width - 36; spacing: 10 }
     }
 
+    // A curve over the board it lies on
+    component Curve: Shape {
+        id: curve
+        property var points: []
+        anchors.fill: parent
+        preferredRendererType: Shape.CurveRenderer
+        ShapePath {
+            strokeColor: Qt.alpha(Tint.accent, 0.55); strokeWidth: 2; fillColor: "transparent"
+            capStyle: ShapePath.RoundCap; joinStyle: ShapePath.RoundJoin
+            PathPolyline { path: curve.points }
+        }
+    }
+    // Names to pick from, that can be deleted, and a field to add one
+    component Shelf: Flow {
+        id: shelf
+        property var names: []
+        property string now
+        property string hint
+        property bool none: false
+        signal pick(string name)
+        signal remove(string name)
+        signal add(string name)
+        width: parent?.width ?? 0; spacing: 6
+        Btn { visible: shelf.none; text: "None"; on: !shelf.now; onClicked: shelf.pick("") }
+        Repeater {
+            model: shelf.names
+            Row {
+                required property string modelData
+                spacing: 2
+                Btn { text: parent.modelData; on: shelf.now === parent.modelData; onClicked: shelf.pick(parent.modelData) }
+                Btn { icon: "edit-delete-symbolic"; onClicked: shelf.remove(parent.modelData) }
+            }
+        }
+        Field { id: name; visible: shelf.hint !== ""; width: 150; hint: shelf.hint; live: true; input.onAccepted: keep.clicked() }
+        Btn { id: keep; visible: shelf.hint !== ""; text: "Save"; icon: "document-save-symbolic"; usable: name.input.text.trim() !== ""; onClicked: if (usable) { shelf.add(name.input.text); name.input.text = ""; } }
+    }
+    Component.onDestruction: Lab.plain = false
+
+    Item {
+        width: parent.width; height: 32
+        Row {
+            spacing: 6
+            Repeater { model: Schema.tabs; Btn { required property var modelData; text: modelData[1]; on: Ui.tab === modelData[0]; onClicked: Ui.tab = modelData[0] } }
+        }
+        Row {       // With and without all of it
+            visible: Lab.active
+            anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+            spacing: 10
+            Txt { anchors.verticalCenter: parent.verticalCenter; dim: Lab.plain; text: Lab.plain ? "Plain sound" : "With effects" }
+            Toggle { on: !Lab.plain; onToggled: on => Lab.plain = !on }
+        }
+    }
     Txt { visible: !Lab.there || Lab.problem !== ""; width: parent.width; wrapMode: Text.WordWrap; color: Config.v.warnColor; text: Lab.there ? Lab.problem : "Needs PipeWire with its tools, and setpriv" }
 
     Card {
+        visible: Ui.tab === "sound"
         title: "Equalizer"
         note: "For everything you hear. Drag or scroll a band, double click puts it back to 0"
         switched: true
@@ -51,24 +106,16 @@ Column {
                 model: [1, 0, -1]
                 Rectangle { required property int modelData; y: board.yOf(modelData * board.range); width: board.width; height: 1; color: Qt.alpha(Config.v.textColor, modelData ? 0.05 : 0.14) }
             }
-            Shape {         // What the bands add up to
-                anchors.fill: parent
-                preferredRendererType: Shape.CurveRenderer
-                ShapePath {
-                    strokeColor: Qt.alpha(Tint.accent, 0.55); strokeWidth: 2; fillColor: "transparent"
-                    capStyle: ShapePath.RoundCap; joinStyle: ShapePath.RoundJoin
-                    PathPolyline {
-                        path: {
-                            const out = [], f = Lab.freqs, n = f.length, steps = Math.max(60, n * 6);
-                            // Between two bands it moves from one frequency to the other
-                            for (let i = 0; i <= steps; i++) {
-                                const at = i / steps * n - 0.5, k = Math.max(0, Math.min(Math.floor(at), n - 2));
-                                const hz = n < 2 ? f[0] * Math.pow(4, at) : f[k] * Math.pow(f[k + 1] / f[k], at - k);
-                                out.push(Qt.point(i / steps * board.width, board.yOf(L.response(Math.max(10, Math.min(hz, 22000)), f, Lab.gains, Config.v.eqWidth))));
-                            }
-                            return out;
-                        }
+            Curve {         // What the bands add up to, as strong as Strength says
+                points: {
+                    const out = [], f = Lab.freqs, n = f.length, steps = Math.max(60, n * 6), all = Lab.gains.map((g, k) => ({ label: "bq_peaking", freq: f[k], q: Config.v.eqWidth, gain: L.cap(g * L.curve(L.held(Schema.byKey.strength, Config.v))) }));
+                    // Between two bands it moves from one frequency to the other
+                    for (let i = 0; i <= steps; i++) {
+                        const at = i / steps * n - 0.5, k = Math.max(0, Math.min(Math.floor(at), n - 2));
+                        const hz = n < 2 ? f[0] * Math.pow(4, at) : f[k] * Math.pow(f[k + 1] / f[k], at - k);
+                        out.push(Qt.point(i / steps * board.width, board.yOf(L.bandsAt(Math.max(10, Math.min(hz, 22000)), all))));
                     }
+                    return out;
                 }
             }
             Repeater {
@@ -114,23 +161,109 @@ Column {
             width: parent.width; spacing: 6
             Repeater { model: Object.keys(L.presets); Btn { required property string modelData; text: modelData; on: Lab.preset === modelData; onClicked: Lab.use(modelData) } }
         }
+        Shelf { names: Object.keys(Lab.own); now: Lab.preset; hint: "Name your preset"; onPick: n => Lab.use(n); onRemove: n => Lab.forget(n); onAdd: n => Lab.save(n) }
+    }
+    Card {
+        visible: Ui.tab === "sound"
+        title: "Tone"
+        Repeater { model: ["bassBoost", "bass", "vocals", "treble", "strength"]; Tuner { required property string modelData; key: modelData } }
+    }
+    Card {
+        visible: Ui.tab === "sound"
+        title: "Effects"
+        note: L.outAbout(Config.v.outFx)
         Flow {
             width: parent.width; spacing: 6
+            Repeater { model: Schema.byKey.outFx.options; Btn { required property string modelData; text: modelData.charAt(0).toUpperCase() + modelData.slice(1); on: Config.v.outFx === modelData; onClicked: Config.set("outFx", modelData) } }
+        }
+        Repeater { model: ["distortion", "pitch", "reverb", "room", "damping"]; Tuner { required property string modelData; key: modelData } }
+    }
+    Card {
+        visible: Ui.tab === "sound"
+        title: "Sound Boost"
+        note: "Lets the volume go up to 400%. It starts at the loudness you have, and a limiter keeps it from clipping"
+        switched: true
+        on: Config.v.boostOn
+        onToggled: on => Audio.boost(on)
+        Level { visible: Audio.ready; name: "Volume"; icon: Audio.icon; glyph: true; muted: Audio.muted; value: Audio.volume; most: Audio.top; onMoved: v => Audio.set(v); onMute: Audio.mute() }
+    }
+    Card {
+        visible: Ui.tab === "sound"
+        title: "Your sounds"
+        note: "Everything on this page under one name, to come back to later"
+        Shelf { names: Object.keys(Lab.labs); now: Lab.lab; hint: "Name this sound"; onPick: n => Lab.useLab(n); onRemove: n => Lab.forgetLab(n); onAdd: n => Lab.saveLab(n) }
+        Btn { text: "Everything back to neutral"; icon: "edit-undo-symbolic"; onClicked: Lab.resetLab() }
+    }
+
+    Card {
+        visible: Ui.tab === "headphones"
+        title: Headphones.name || "No profile"
+        note: Headphones.name && !Headphones.profile ? "Its file is gone. Pick it again below" : "A profile evens out how your headphones sound"
+        Item {
+            id: shape
+            visible: !!Headphones.profile
+            width: parent.width; height: 130
+            function yOf(db) { return height / 2 - Math.max(-1, Math.min(db / 15, 1)) * (height / 2 - 4); }
+            Rectangle { y: shape.yOf(0); width: parent.width; height: 1; color: Qt.alpha(Config.v.textColor, 0.14) }
+            Repeater { model: [100, 1000, 10000]; Txt { required property int modelData; x: Math.log(modelData / 20) / Math.log(1000) * shape.width + 4; anchors.bottom: parent.bottom; dim: true; size: 10; text: modelData >= 1000 ? modelData / 1000 + "k" : modelData } }
+            Curve { points: { const out = [], b = Headphones.profile?.bands ?? []; for (let i = 0; i <= 120; i++) out.push(Qt.point(i / 120 * shape.width, shape.yOf(L.bandsAt(20 * Math.pow(1000, i / 120), b)))); return out; } }
+        }
+        Txt { visible: !!Headphones.profile; dim: true; text: (Headphones.profile?.bands.length ?? 0) + " bands, " + Math.round((Headphones.profile?.preamp ?? 0) * 10) / 10 + " dB in front of them" }
+        Shelf { none: true; names: Headphones.kept; now: Headphones.name; onPick: n => Headphones.use(n); onRemove: n => Headphones.forget(n) }
+        Item {
+            visible: Headphones.name !== "" && Audio.ready || Headphones.linked !== ""
+            width: parent.width; height: 38
+            Column {
+                anchors.verticalCenter: parent.verticalCenter
+                width: parent.width - 60
+                Txt { width: parent.width; size: 13; text: "Always use " + (Headphones.linked && Headphones.linked !== Headphones.name ? Headphones.linked : "it") + " with " + (Audio.ready ? Audio.title(Audio.sink) : "this output") }
+                Txt { width: parent.width; dim: true; size: 11; text: "Comes with this output and goes when you switch to another one" }
+            }
+            Toggle { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; on: Headphones.linked !== ""; onToggled: on => Headphones.link(on) }
+        }
+    }
+    Card {
+        visible: Ui.tab === "headphones"
+        title: "Find your headphones"
+        note: "Profiles by the AutoEQ project of Jaakko Pasanen (MIT license), with who measured them behind the name. The list is loaded when you search, a profile when you pick it, and used ones stay on this computer"
+        Field { width: parent.width; hint: "Brand and model"; live: true; onEdited: t => Headphones.words = t; Component.onDestruction: Headphones.words = "" }
+        Txt { visible: text !== ""; width: parent.width; wrapMode: Text.WordWrap; color: Headphones.problem ? Config.v.warnColor : Config.v.textColor; dim: !Headphones.problem; text: Headphones.problem || (Headphones.busy ? "Loading" : Headphones.words.trim().length > 1 && Headphones.list && !Headphones.found.length ? "Nothing found" : "") }
+        Column {
+            width: parent.width
+            visible: Headphones.found.length > 0
             Repeater {
-                model: Object.keys(Lab.own)
-                Row {
-                    required property string modelData
-                    spacing: 2
-                    Btn { text: parent.modelData; on: Lab.preset === parent.modelData; onClicked: Lab.use(parent.modelData) }
-                    Btn { icon: "edit-delete-symbolic"; onClicked: Lab.forget(parent.modelData) }
+                model: Headphones.found
+                Rectangle {
+                    id: hit
+                    required property var modelData
+                    width: parent.width; height: 34; radius: 17
+                    color: over.containsMouse ? Config.v.cardColor : "transparent"
+                    Txt { x: 14; width: parent.width * 0.6; anchors.verticalCenter: parent.verticalCenter; size: 13; text: hit.modelData.name }
+                    Txt { anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter; dim: true; text: hit.modelData.by }
+                    MouseArea { id: over; anchors.fill: parent; hoverEnabled: true; onClicked: Headphones.pick(hit.modelData) }
                 }
             }
-            Field { id: name; width: 150; hint: "Name your preset"; live: true; input.onAccepted: keep.clicked() }
-            Btn { id: keep; text: "Save"; icon: "document-save-symbolic"; usable: name.input.text.trim() !== ""; onClicked: if (Lab.save(name.input.text)) name.input.text = "" }
+        }
+        Flow {
+            width: parent.width; spacing: 6
+            Btn { text: "Open a file"; icon: "document-open-symbolic"; onClicked: files.active = true }
+            Txt { height: 30; verticalAlignment: Text.AlignVCenter; dim: true; text: "ParametricEQ or GraphicEQ, as AutoEQ and others write them" }
+        }
+        Loader {
+            id: files
+            active: false
+            sourceComponent: FileDialog {
+                title: "Headphone profile"
+                nameFilters: ["Profiles (*.txt)", "All files (*)"]
+                Component.onCompleted: open()
+                onAccepted: { Headphones.take(selectedFile); Qt.callLater(() => files.active = false); }
+                onRejected: Qt.callLater(() => files.active = false)
+            }
         }
     }
 
     Card {
+        visible: Ui.tab === "mic"
         title: "Microphone"
         note: "Every app that listens to your microphone hears the effect. " + L.about(Config.v.micFx)
         Flow {
@@ -162,6 +295,7 @@ Column {
     }
 
     Card {
+        visible: Ui.tab === "mic"
         title: "Share sound into the microphone"
         note: Config.v.shareOn && !Lab.shared.length ? "Pick at least one app below" : "Others hear the apps you pick along with your voice"
         switched: true
@@ -184,18 +318,43 @@ Column {
     }
 
     Card {
-        title: "App volumes"
+        visible: Ui.tab === "apps"
+        title: "Apps"
+        note: "Volume and output of each app. Only what goes to the default output passes through Audio Lab: an app with an output of its own plays without effects"
         Txt { visible: !Audio.apps.length; dim: true; text: "No app is playing anything right now" }
         Repeater {
             model: ScriptModel { values: Audio.apps; objectProp: "key" }
-            Level {
+            Column {
+                id: app
                 required property var modelData
-                name: modelData.name
-                icon: modelData.icon
-                muted: Audio.appMuted(modelData)
-                value: Audio.appVolume(modelData); most: Config.v.volumeMax / 100
-                onMoved: v => Audio.setApp(modelData, v)
-                onMute: Audio.muteApp(modelData)
+                readonly property string output: Devices.apps[modelData.key] ?? ""
+                width: parent.width
+                spacing: 6
+                bottomPadding: 8
+                Level {
+                    name: app.modelData.name
+                    icon: app.modelData.icon
+                    muted: Audio.appMuted(app.modelData)
+                    value: Audio.appVolume(app.modelData); most: Config.v.volumeMax / 100
+                    onMoved: v => Audio.setApp(app.modelData, v)
+                    onMute: Audio.muteApp(app.modelData)
+                }
+                Flow {
+                    x: 44; width: parent.width - 44; spacing: 6
+                    Btn { text: "Default output"; on: !app.output; onClicked: Audio.route(app.modelData, "") }
+                    Repeater { model: Audio.sinks; Btn { required property var modelData; text: Audio.title(modelData); on: app.output === modelData.name; onClicked: Audio.route(app.modelData, modelData.name) } }
+                }
+                Txt { x: 44; width: parent.width - 44; dim: true; size: 11; text: Audio.routeNote(app.output) }
+            }
+        }
+        Repeater {      // Silent ones with an output of their own
+            model: Object.keys(Devices.apps).filter(k => !Audio.apps.some(a => a.key === k))
+            Item {
+                id: silent
+                required property string modelData
+                width: parent.width; height: 32
+                Txt { x: 44; width: parent.width - 120; anchors.verticalCenter: parent.verticalCenter; dim: true; text: modelData + " is silent, and will play on " + Audio.outputName(Devices.apps[modelData] ?? "") }
+                Btn { anchors.right: parent.right; icon: "edit-delete-symbolic"; onClicked: Devices.setApp(silent.modelData, "") }
             }
         }
     }
@@ -221,7 +380,7 @@ Column {
             Picture { visible: !level.glyph && !level.muted; anchors.centerIn: parent; size: 20; source: level.icon }
             MouseArea { id: over; anchors.fill: parent; hoverEnabled: true; onClicked: level.mute() }
         }
-        Txt { x: 44; width: parent.width - 350; anchors.verticalCenter: parent.verticalCenter; size: 13; dim: level.muted; text: level.name }
-        Slide { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; opacity: level.muted ? 0.5 : 1; whole: true; unit: "%"; to: Math.round(level.most * 100); value: level.value * 100; onMoved: v => level.moved(v / 100) }
+        Txt { x: 44; width: parent.width - Math.min(340, parent.width - 130) - 54; anchors.verticalCenter: parent.verticalCenter; size: 13; dim: level.muted; text: level.name }
+        Slide { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; opacity: level.muted ? 0.5 : 1; width: Math.min(340, parent.width - 130); step: 5; unit: "%"; to: Math.round(level.most * 100); value: level.value * 100; onMoved: v => level.moved(v / 100) }
     }
 }

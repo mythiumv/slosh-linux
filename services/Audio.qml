@@ -122,6 +122,10 @@ Singleton {
         sent = live;
     }
     function outputName(name) { const s = sinks.find(s => s.name === name); return s ? title(s) : name; }
+    function routeNote(name) {
+        if (!name) return Lab.active ? "With effects" : "";
+        return sinks.some(s => s.name === name) ? Lab.active ? "Without effects" : "" : "Not connected. Plays on the default output until it is back";
+    }
     function appVolume(app) { return app.nodes.reduce((most, n) => Math.max(most, n?.audio?.volume ?? 0), 0); }
     function appMuted(app) { return app.nodes.every(n => n?.audio?.muted ?? false); }
     function setApp(app, v) { for (const n of app.nodes) if (n?.audio) { n.audio.volume = Math.max(0, Math.min(v, Config.v.volumeMax / 100)); if (v > 0) n.audio.muted = false; } }

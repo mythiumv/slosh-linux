@@ -13,7 +13,7 @@ Singleton {
     readonly property bool pretend: Quickshell.env("SLOSH_TEST") === "1"
     property var ran: []            // What tests would have done to the real system
     function run(args) { if (pretend) ran = ran.concat([args.join(" ")]); else Launch.run(args); }
-    function lab() { Ui.sheet = ""; Ui.openSettings("lab"); }
+    function lab(tab) { Ui.sheet = ""; Ui.tab = tab ?? "sound"; Ui.openSettings("lab"); }
     function page(name) { Ui.sheet = ""; run(["systemsettings", name]); }
 
     property bool awake: false      // The bar holds the screen on
@@ -77,7 +77,7 @@ Singleton {
     readonly property var items: {
         const all = {
             volume: { slider: true, name: "Volume", icon: Audio.icon, there: true, usable: Audio.ready, off: Audio.muted, value: Audio.volume / Audio.top, text: percent(Audio.volume),
-                slide: v => Audio.set(v * Audio.top), press: () => Audio.mute(), more: () => page("kcm_pulseaudio"), list: Audio.sinks.length > 1 || Config.v.quickMixer && Audio.apps.length > 0 },
+                slide: v => Audio.set(v * Audio.top), press: () => Audio.mute(), more: () => page("kcm_pulseaudio"), list: Audio.sinks.length > 1 },
             microphone: { slider: true, name: "Microphone", icon: Audio.micMuted ? "microphone-sensitivity-muted-symbolic" : "audio-input-microphone-symbolic", there: Audio.micReady, usable: Audio.micReady, off: Audio.micMuted, value: Audio.mic / Audio.micTop, text: percent(Audio.mic),
                 slide: v => Audio.setMic(v * Audio.micTop), press: () => Audio.muteMic(), more: () => page("kcm_pulseaudio") },
             brightness: { slider: true, name: "Brightness", icon: "high-brightness-symbolic", there: screens.length > 0, usable: true, value: brightness, text: percent(brightness),
@@ -87,9 +87,9 @@ Singleton {
             equalizer: { name: "Equalizer", icon: "view-media-equalizer", there: Lab.there, on: Config.v.eqOn, note: Config.v.eqOn ? Lab.problem ? "Not working" : Lab.preset || "Your own" : "Off",
                 press: () => Config.set("eqOn", !Config.v.eqOn), more: () => lab() },
             micfx: { name: "Mic effect", icon: "audio-input-microphone-symbolic", there: Lab.there, on: Lab.effectOn, note: Lab.effectOn ? Lab.effect.charAt(0).toUpperCase() + Lab.effect.slice(1) : "Off",
-                press: () => Lab.toggleEffect(), more: () => lab() },
+                press: () => Lab.toggleEffect(), more: () => lab("mic") },
             share: { name: "Share sound", icon: "emblem-shared-symbolic", there: Lab.there, on: Config.v.shareOn, note: !Config.v.shareOn ? "Off" : Lab.shared.length ? Lab.shared.join(", ") : "Pick an app",
-                press: () => { Config.set("shareOn", !Config.v.shareOn); if (Config.v.shareOn && !Lab.shared.length) lab(); }, more: () => lab() },
+                press: () => { Config.set("shareOn", !Config.v.shareOn); if (Config.v.shareOn && !Lab.shared.length) lab("mic"); }, more: () => lab("mic") },
             network: { name: wifi ? "Wi-Fi" : "Network", icon: wifi ? "network-wireless-symbolic" : "network-wired-symbolic", there: Networking.devices.values.length > 0, on: wifi ? Networking.wifiEnabled : !!link,
                 note: wifi && !Networking.wifiEnabled ? "Off" : link ? "Connected" : "Not connected",
                 press: () => { if (!wifi) page("kcm_networkmanagement"); else if (!pretend) Networking.wifiEnabled = !Networking.wifiEnabled; }, more: () => page("kcm_networkmanagement") },

@@ -10,6 +10,7 @@ Sheet {
     name: "quick"
     property bool editing: false
     property bool unfolded: false       // The list of sound outputs
+    property string picking: ""         // The app whose output is being chosen
     readonly property real gap: 8
     readonly property real pad: 12
     readonly property real room: wide - 2 * pad
@@ -19,6 +20,7 @@ Sheet {
     readonly property alias body: body
     readonly property var mixer: Config.v.quickMixer ? Audio.apps : []
     readonly property real outputs: Audio.sinks.length > 1 ? Audio.sinks.length * 32 + 6 : 0
+    readonly property real choices: mixer.some(a => a.key === picking) ? (Audio.sinks.length + 1) * 32 + 6 : 0
     // Where everything goes: { id: { x, y, w, h } } and the height of it all
     readonly property var plan: {
         const spots = {}, cell = (room - gap * (columns - 1)) / columns;
@@ -28,7 +30,7 @@ Sheet {
             if (!s) continue;
             if (s.slider) {
                 if (column) { y += 54 + gap; column = 0; }
-                const more = id === "volume" && unfolded && !editing ? outputs + mixer.length * 48 : 0;
+                const more = id === "volume" && !editing ? (unfolded ? outputs : 0) + mixer.length * 48 + choices : 0;
                 spots[id] = { x: 0, y: y, w: room, h: 42 + more };
                 y += 42 + more + gap;
             } else {
@@ -41,7 +43,7 @@ Sheet {
     readonly property Springy size: Springy { to: root.plan.tall + (root.editing ? extra.height + 14 : 0); period: 38; damping: 0.9; enabled: Config.v.animations && root.shown > 0.9 }
     wide: Config.v.quickWidth
     tall: size.value + 2 * pad + 32
-    onOpenChanged: if (!open) { editing = false; unfolded = false; drop(); }
+    onOpenChanged: if (!open) { editing = false; unfolded = false; picking = ""; drop(); }
     Connections { target: Quick; function onShownChanged() { if (!root.carried) root.order = Quick.shown; } }
 
     function drag(id, x, y) {       // The middle of what is being dragged
@@ -60,6 +62,16 @@ Sheet {
         if (order.join() !== Quick.shown.join()) Quick.arrange(order);
     }
 
+    component Output: Rectangle {
+        property bool now: false
+        property string text
+        signal clicked()
+        width: parent?.width ?? 0; height: 32; radius: 16
+        color: pick.containsMouse ? Config.v.cardColor : "transparent"
+        Rectangle { x: 18; anchors.verticalCenter: parent.verticalCenter; width: 6; height: 6; radius: 3; color: Tint.accent; visible: parent.now }
+        Txt { x: 36; width: parent.width - 48; anchors.verticalCenter: parent.verticalCenter; text: parent.text; dim: !parent.now }
+        MouseArea { id: pick; anchors.fill: parent; hoverEnabled: true; onClicked: parent.clicked() }
+    }
     Item {
         id: body
         x: root.pad; y: root.pad
@@ -96,17 +108,39 @@ Sheet {
                     MouseArea { id: over; anchors.fill: parent; hoverEnabled: true; onClicked: root.unfolded = !root.unfolded }
                 }
                 Column {        // Each app's own volume
-                    visible: chooser.visible && root.unfolded && cell.modelData === "volume"
-                    y: 48 + root.outputs; width: parent.width
+                    visible: !root.editing && cell.modelData === "volume"
+                    y: 48 + (root.unfolded ? root.outputs : 0); width: parent.width
                     spacing: 6
                     Repeater {
                         model: ScriptModel { values: cell.modelData === "volume" ? root.mixer : []; objectProp: "key" }
-                        Fader {
+                        Column {
+                            id: app
                             required property var modelData
-                            width: parent.width; height: 42
-                            spec: ({ name: modelData.name, icon: Audio.appMuted(modelData) ? "audio-volume-muted-symbolic" : "audio-volume-high-symbolic", off: Audio.appMuted(modelData),
-                                value: Audio.appVolume(modelData) * 100 / Config.v.volumeMax, text: Quick.percent(Audio.appVolume(modelData)),
-                                slide: v => Audio.setApp(modelData, v * Config.v.volumeMax / 100), press: () => Audio.muteApp(modelData), more: () => Quick.lab() })
+                            readonly property string output: Devices.apps[modelData.key] ?? ""
+                            readonly property bool picked: root.picking === modelData.key
+                            width: parent.width
+                            Fader {
+                                width: parent.width - 50; height: 42
+                                spec: ({ name: app.modelData.name, icon: Audio.appMuted(app.modelData) ? "audio-volume-muted-symbolic" : "audio-volume-high-symbolic", off: Audio.appMuted(app.modelData),
+                                    value: Audio.appVolume(app.modelData) * 100 / Config.v.volumeMax, text: Quick.percent(Audio.appVolume(app.modelData)),
+                                    slide: v => Audio.setApp(app.modelData, v * Config.v.volumeMax / 100), press: () => Audio.muteApp(app.modelData), more: () => Quick.lab("apps") })
+                                Rectangle {     // Where it plays. Filled when that is not the default output.
+                                    x: parent.width + 8; width: 42; height: 42; radius: 21
+                                    color: app.output ? Tint.accent : where.containsMouse || app.picked ? Qt.lighter(Config.v.cardColor, 1.3) : Config.v.cardColor
+                                    Glyph { anchors.centerIn: parent; size: 18; source: "audio-speakers-symbolic"; color: app.output && Tint.accent.hslLightness > 0.55 ? "#111111" : app.output ? "#ffffff" : Config.v.textColor }
+                                    MouseArea { id: where; anchors.fill: parent; hoverEnabled: true; onClicked: root.picking = app.picked ? "" : app.modelData.key }
+                                }
+                            }
+                            Item { width: 1; height: 6; visible: app.picked }
+                            Repeater {
+                                model: app.picked ? [null].concat(Audio.sinks) : []
+                                Output {
+                                    required property var modelData
+                                    now: app.output === (modelData?.name ?? "")
+                                    text: (modelData ? Audio.title(modelData) : "Default output") + (Lab.active ? modelData ? ", without effects" : ", with effects" : "")
+                                    onClicked: Audio.route(app.modelData, modelData?.name ?? "")
+                                }
+                            }
                         }
                     }
                 }
@@ -115,14 +149,11 @@ Sheet {
                     y: 48; width: parent.width
                     Repeater {
                         model: cell.modelData === "volume" && Audio.sinks.length > 1 ? Audio.sinks : []
-                        Rectangle {
+                        Output {
                             required property var modelData
-                            readonly property bool now: modelData === Audio.sink
-                            width: parent.width; height: 32; radius: 16
-                            color: pick.containsMouse ? Config.v.cardColor : "transparent"
-                            Rectangle { x: 18; anchors.verticalCenter: parent.verticalCenter; width: 6; height: 6; radius: 3; color: Tint.accent; visible: parent.now }
-                            Txt { x: 36; width: parent.width - 48; anchors.verticalCenter: parent.verticalCenter; text: Audio.title(parent.modelData); dim: !parent.now }
-                            MouseArea { id: pick; anchors.fill: parent; hoverEnabled: true; onClicked: Audio.choose(parent.modelData) }
+                            now: modelData === Audio.sink
+                            text: Audio.title(modelData)
+                            onClicked: Audio.choose(modelData)
                         }
                     }
                 }

@@ -38,7 +38,7 @@ Item {
         sourceComponent: ({ bool: toggle, int: slide, real: slide, color: swatch, choice: choice, font: font })[root.spec.type] ?? field
     }
     Component { id: toggle; Toggle { on: root.value; onToggled: on => Config.set(root.spec.key, on) } }
-    Component { id: slide; Slide { value: root.value; from: root.spec.min; to: root.spec.max; whole: root.spec.type === "int"; unit: root.spec.unit ?? ""; onMoved: v => Config.set(root.spec.key, v) } }
+    Component { id: slide; Slide { step: root.spec.section === "lab" ? Schema.step(root.spec) : 0; width: step ? Math.min(340, Math.max(230, root.width - 230)) : implicitWidth; value: root.value; from: root.spec.min; to: root.spec.max; whole: root.spec.type === "int"; unit: root.spec.unit ?? ""; onMoved: v => Config.set(root.spec.key, v) } }
     Component { id: swatch; Swatch { value: root.value; onPicked: v => Config.set(root.spec.key, v) } }
     Component { id: choice; Choice { options: root.spec.options; value: root.value; onChosen: v => Config.set(root.spec.key, v) } }
     Component { id: field; Field { value: root.value; onEdited: t => Config.set(root.spec.key, t) } }

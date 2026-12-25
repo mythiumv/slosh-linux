@@ -4,12 +4,13 @@
 cd "$(dirname "${BASH_SOURCE[0]}")" || exit 1
 out=$(mktemp -d)
 tests=("$@")
-[ $# -gt 0 ] || tests=("stress 1 looks" "stress 1 data" "stress 1 windows" "quick edit" "quick basics" "quick rough" polish motion search
-    "chaos search" "chaos tray" "chaos rest" "chaos pins" extras players mouse drag)
+[ $# -gt 0 ] || tests=("stress 1 looks" "stress 1 data" "stress 1 windows" "quick edit" "quick basics" "quick rough" polish motion "switcher use" "switcher many" search
+    "chaos search" "chaos tray" "chaos rest" "chaos pins" extras players mouse drag "edges top" "edges left" "edges right" "edges bottom")
 one() {
     read -r name part <<< "$1"
     monitors=1; [ "$name" = stress ] && monitors=2
     [ "$name" = polish ] && export SHOTS="${SHOTS:-$2}"       # It looks at one of its pictures
+    ( flock 9; sleep 0.7 ) 9> "$2/gate"      # Desktops starting all at once would slow each other down
     from=$SECONDS log="$2/$1.txt"
     if ./nested.sh $monitors "python3 $PWD/$name.py $part > '$log' 2>&1"; then
         echo "== $1: $(grep -c '^ok' "$log") ok, $((SECONDS - from)) s"

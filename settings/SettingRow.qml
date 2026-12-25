@@ -16,7 +16,7 @@ Item {
         width: root.width - slot.width - back.width - 24
         spacing: 1
         Txt { width: parent.width; text: root.spec.label; size: 13 }
-        Txt { width: parent.width; visible: text !== ""; text: root.spec.key === "vibrance" && Vibrance.why ? "Not available: " + Vibrance.why : root.spec.hint ?? ""; dim: true; size: 11; wrapMode: Text.WordWrap }
+        Txt { width: parent.width; visible: text !== ""; text: root.spec.key === "switcher" && Switcher.state === "missing" ? "Not installed. Run install.sh again" : root.spec.key === "vibrance" && Vibrance.why ? "Not available: " + Vibrance.why : root.spec.hint ?? ""; dim: true; size: 11; wrapMode: Text.WordWrap }
     }
     Btn {
         id: back

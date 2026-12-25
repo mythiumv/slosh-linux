@@ -34,7 +34,9 @@ ShellRoot {
     SearchPanel {}
     TrayPanel {}
     QuickPanel { id: quickPanel }
-    readonly property bool vibrance: Vibrance.ok     // Starts it with the bar
+    // Starts these with the bar
+    readonly property bool vibrance: Vibrance.ok
+    readonly property string switcher: Switcher.state
     LazyLoader { id: settingsLoader; active: Ui.settings; SettingsWindow {} }
 
     // qs -c slosh ipc call slosh launcher

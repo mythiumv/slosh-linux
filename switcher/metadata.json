@@ -1,0 +1,12 @@
+{
+    "KPackageStructure": "KWin/WindowSwitcher",
+    "KPlugin": {
+        "Authors": [{ "Name": "Slosh" }],
+        "Description": "Slosh's own window switcher. It follows the look set in Slosh.",
+        "Icon": "slosh",
+        "Id": "slosh",
+        "License": "MIT",
+        "Name": "Slosh"
+    },
+    "X-Plasma-API": "declarativeappletscript"
+}

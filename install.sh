@@ -23,7 +23,8 @@ case ${1:-} in
         plasma 'loadTemplate("org.kde.plasma.desktop.defaultPanel")' >/dev/null
         echo "Plasma's standard panel is back. Your old layout is saved in $backup."
     fi
-    rm -rf "$target"
+    [ ! -f "$target/scripts/switcher.py" ] || python3 -I "$target/scripts/switcher.py" off >/dev/null || true
+    rm -rf "$target" "$share/kwin/tabbox/slosh"
     rm -f "$config/autostart/slosh.desktop" "$share/applications/slosh.desktop" "$share/icons/hicolor/scalable/apps/slosh.svg"
     echo "Slosh is gone. Your settings are still in $config/slosh."
     exit ;;
@@ -45,10 +46,15 @@ fi
 stop
 mkdir -p "$config/quickshell" "$config/autostart" "$share/applications" "$config/slosh"
 new=$(mktemp -d "$config/quickshell/.slosh-new.XXXXXX")
-for part in shell.qml core services ui bar panels settings shaders scripts icons tests; do cp -r "$here/$part" "$new/"; done
+for part in shell.qml core services ui bar panels settings shaders scripts icons switcher tests; do cp -r "$here/$part" "$new/"; done
 rm -rf "$target"
 mv "$new" "$target"
 chmod 755 "$target"
+
+# KWin looks for window switchers here
+mkdir -p "$share/kwin/tabbox"
+rm -rf "$share/kwin/tabbox/slosh"
+cp -rL "$here/switcher" "$share/kwin/tabbox/slosh"
 
 mkdir -p "$share/icons/hicolor/scalable/apps"
 cp "$here/icons/slosh.svg" "$share/icons/hicolor/scalable/apps/slosh.svg"

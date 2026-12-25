@@ -10,7 +10,7 @@ FloatingWindow {
     title: "Slosh settings"
     implicitWidth: 980
     implicitHeight: 700
-    minimumSize: Qt.size(760, 640)
+    minimumSize: Qt.size(760, 676)
     readonly property bool own: Config.v.ownTitlebar
     readonly property real top: own ? 48 : 0
     readonly property bool leftButtons: Config.v.titleButtons === "left"

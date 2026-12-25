@@ -6,7 +6,7 @@
 const sections = [
     ["look", "Look"], ["motion", "Blob & motion"], ["layout", "Layout"], ["bar", "Bar"],
     ["apps", "Apps"], ["media", "Now playing"], ["stats", "Telemetry"], ["clock", "Clock & weather"],
-    ["system", "Tray & alerts"], ["quick", "Quick settings"], ["actions", "Actions"], ["custom", "Custom modules"], ["profiles", "Profiles"]
+    ["system", "Tray & alerts"], ["quick", "Quick settings"], ["switcher", "Alt+Tab"], ["actions", "Actions"], ["custom", "Custom modules"], ["profiles", "Profiles"]
 ];
 
 const S = [];
@@ -222,6 +222,16 @@ add("quick", "Popup", [
 ]);
 add("quick", "Screen", [
     int("vibrance", "Digital vibrance", 50, 0, 100, "%", "NVIDIA cards. 50 is the normal picture, 100 the strongest, 0 gray")
+]);
+
+add("switcher", "Window switcher", [
+    bool("switcher", "Slosh's Alt+Tab", true, "Off brings back the one you had before"),
+    choice("switcherStyle", "Style", "previews", ["previews", "icons"]),
+    int("switcherSize", "Preview size", 260, 140, 520, "px", "Shrinks by itself when many windows are open"),
+    int("switcherIcon", "Icon size", 104, 56, 220, "px", "For the icons style"),
+    bool("switcherNames", "Window names", true),
+    bool("switcherPeek", "Show the chosen window behind it", false, "Hides everything else while you hold Alt, the bar too"),
+    bool("switcherClose", "Close windows from it", true, "With its cross, a middle click or Delete")
 ]);
 
 const actionNames = ["nothing", "launcher", "settings", "telemetry", "quick settings", "play or pause", "next song", "previous song",

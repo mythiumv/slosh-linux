@@ -1,0 +1,31 @@
+# Builds docs/ and puts it on GitHub Pages. Needs Settings > Pages > Source: GitHub Actions.
+name: Docs
+on:
+  push:
+    branches: [main]
+    paths: [docs/**, core/schema.js, assets/**, screenshots/**, icons/slosh.svg, .github/workflows/docs.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pages
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: withastro/action@v6
+        with:
+          path: docs
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

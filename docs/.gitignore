@@ -1,0 +1,5 @@
+node_modules/
+dist/
+.astro/
+# Written by settings.mjs from core/schema.js
+src/content/docs/settings.md

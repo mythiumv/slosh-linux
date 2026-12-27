@@ -1,0 +1,16 @@
+{
+  "name": "slosh-docs",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "settings": "node settings.mjs",
+    "dev": "npm run settings && astro dev",
+    "build": "npm run settings && astro build && node check.mjs",
+    "preview": "astro preview"
+  },
+  "dependencies": {
+    "@astrojs/starlight": "^0.43.4",
+    "astro": "^7.5.3",
+    "sharp": "^0.35.6"
+  }
+}

@@ -1,0 +1,59 @@
+/* Slosh's look: black and white, pills, and the night sky of the banner */
+:root {
+    --sl-font: "Segoe UI Variable Text", "Segoe UI", "Noto Sans", system-ui, sans-serif;
+    --sl-color-white: #fff; --sl-color-gray-1: #ececec; --sl-color-gray-2: #c4c4c4; --sl-color-gray-3: #9a9a9a;
+    --sl-color-gray-4: #5c5c5c; --sl-color-gray-5: #303030; --sl-color-gray-6: #202020; --sl-color-black: #0b0b0c;
+    --sl-color-accent-low: #2a2a2a; --sl-color-accent: #6e6e6e; --sl-color-accent-high: #fff;
+    --sl-color-text-accent: #fff; --sl-color-bg-nav: #0b0b0ce6; --sl-color-bg-sidebar: transparent; --sl-color-hairline: #262626; --sl-color-hairline-shade: #262626;
+    --spring: linear(0, 0.35 12%, 0.85 26%, 1.07 38%, 1.1 45%, 1.02 62%, 0.99 74%, 1);
+}
+body::before {
+    content: ""; position: fixed; inset: 0; z-index: -1; opacity: 0.55;
+    background:
+        radial-gradient(1.3px 1.3px at 38px 61px, #fffa, #0000), radial-gradient(1px 1px at 142px 213px, #fff6, #0000),
+        radial-gradient(1.7px 1.7px at 251px 118px, #fff8, #0000), radial-gradient(1px 1px at 318px 296px, #fffc, #0000),
+        radial-gradient(1.2px 1.2px at 87px 347px, #fff7, #0000), radial-gradient(1px 1px at 402px 42px, #fff9, #0000),
+        radial-gradient(1.5px 1.5px at 447px 243px, #fff5, #0000);
+    background-size: 490px 390px;
+}
+.sl-markdown-content a:not(:where(.not-content *)) { text-underline-offset: 0.2em; text-decoration-color: var(--sl-color-gray-4); }
+.sl-markdown-content a:not(:where(.not-content *)):hover { text-decoration-color: currentColor; }
+
+/* Pills */
+header.header { border-bottom-color: transparent; backdrop-filter: blur(12px); }
+starlight-theme-select, .right-group .social-icons::after { display: none; }
+site-search button { border-radius: 99px; background: #202020; border-color: transparent; }
+.sidebar-content a { border-radius: 99px; padding-inline: 0.9rem; transition: background 0.2s, scale 0.45s var(--spring); }
+.sidebar-content a:hover { background: #202020; }
+.sidebar-content a:active { scale: 0.96; }
+.sidebar-content a[aria-current="page"], .sidebar-content a[aria-current="page"]:hover { background: #3a3a3a; color: #fff; }
+.sl-link-button { transition: scale 0.45s var(--spring); }
+.sl-link-button:hover { scale: 1.05; }
+.sl-link-button.primary { background: #fff; border-color: #fff; color: #0b0b0c; }
+.pagination-links a, .sl-link-card { border-radius: 1.5rem; background: #161616; border-color: transparent; box-shadow: none; transition: background 0.2s, scale 0.45s var(--spring); }
+.pagination-links a:hover, .sl-link-card:hover { background: #202020; border-color: transparent; }
+.sl-markdown-content img { border-radius: 1.25rem; }
+.sl-markdown-content :not(pre) > code { border-radius: 0.5rem; padding-inline: 0.4em; }
+.starlight-aside { border: 0; border-radius: 1.25rem; background: #161616; color: #fff; }
+.starlight-aside__title { color: #fff; }
+
+/* The banner lies across the top of the first page */
+.hero { grid-template-columns: 1fr; justify-items: center; text-align: center; gap: 2rem; padding-block: 1.5rem 2.5rem; }
+.hero > img { order: 0; width: 100%; max-width: 60rem; height: auto; aspect-ratio: 4; border-radius: 1.75rem; }
+.hero .stack { text-align: center; align-items: center; }
+.hero .copy { align-items: center; }
+.hero .tagline { margin-inline: auto; }
+.hero .actions { justify-content: center; }
+
+/* On a phone each setting is a block of its own: name, key, default, what it accepts */
+@media (max-width: 50rem) {
+    table:has(th:nth-child(4):last-child) { display: block; }
+    table:has(th:nth-child(4):last-child) :is(tbody, tr) { display: block; }
+    table:has(th:nth-child(4):last-child) thead { display: none; }
+    table:has(th:nth-child(4):last-child) tr { padding-block: 0.75rem; border-bottom: 1px solid var(--sl-color-gray-5); }
+    table:has(th:nth-child(4):last-child) td { display: block; padding: 0.15rem 0; border: 0; }
+    table:has(th:nth-child(4):last-child) td:nth-child(3)::before { content: "Default "; }
+    table:has(th:nth-child(4):last-child) td:nth-child(4)::before { content: "Accepts "; }
+}
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

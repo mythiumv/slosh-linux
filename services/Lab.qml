@@ -75,6 +75,7 @@ Singleton {
     function toggleShared(key) { Config.set("shareApps", (shared.includes(key) ? shared.filter(k => k !== key) : shared.concat([key])).join(",")); }
 
     // A filter in a process of its own. A new `shape` starts it over, new `params` go in while it runs.
+    // With `swaps`, scripts/filter.py stays and puts the new one in place of the old.
     component Child: Process {
         id: child
         property string file
@@ -83,17 +84,27 @@ Singleton {
         property int fails: 0
         property real since: 0
         property bool failed: false
+        property bool swaps: false
+        property string nick        // Of the filter that was started last, and its shape
+        property string made
+        // Until the new one is there, params would go to nodes of the old one that only share a name
+        readonly property bool fits: made === shape
         readonly property string path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/slosh-" + file + ".conf"
-        property Timer kick: Timer { interval: 200; onTriggered: { if (child.running) child.running = false; else child.begin(); } }
+        property Timer kick: Timer { interval: 200; onTriggered: { if (!child.running) child.begin(); else if (!child.shape || !child.swaps) child.running = false; else if (!child.fits) child.feed(); } }
         onShapeChanged: { fails = 0; failed = false; kick.restart(); }
         function begin() {
             if (!shape) return;
             since = Date.now();
+            if (!swaps) made = shape;
             // Ends with Slosh, however that ends
-            command = file ? ["sh", "-c", 'umask 077; printf %s "$1" > "$2" && exec setpriv --pdeathsig TERM pipewire -c "$2"', "sh", make(), path] : make();
+            command = swaps ? ["setpriv", "--pdeathsig", "TERM", "python3", "-I", Quickshell.shellPath("scripts/filter.py"), path] : file ? ["sh", "-c", 'umask 077; printf %s "$1" > "$2" && exec setpriv --pdeathsig TERM pipewire -c "$2"', "sh", make(), path] : make();
             running = true;
         }
+        function feed() { since = Date.now(); made = shape; nick = "slosh-" + since; write(JSON.stringify([nick, make()]) + "\n"); }
+        stdinEnabled: swaps
+        onStarted: if (swaps && shape) feed()
         onExited: {
+            made = "";
             if (!shape) return;
             if (!kick.running && Date.now() - since < 1500 && ++fails >= 3) { failed = true; return; }
             kick.restart();
@@ -119,9 +130,9 @@ Singleton {
         onNodeChanged: { sent = ""; if (node) soon.restart(); }
     }
     readonly property bool any: there && (active || micOn)
-    function node(name) { return any ? Pipewire.nodes.values.find(n => n.name === name) ?? null : null; }
+    function node(name, nick) { return any ? Pipewire.nodes.values.find(n => n.name === name && (!nick || n.nickname === nick)) ?? null : null; }
 
-    Child { id: eq; file: "eq"; shape: root.there && root.outGraph ? L.shape(root.outGraph) : ""; make: () => L.outConfig(root.outGraph) }
+    Child { id: eq; file: "eq"; swaps: true; shape: root.there && root.outGraph ? L.shape(root.outGraph) : ""; make: () => L.outConfig(root.outGraph, eq.nick) }
     Child {
         id: mic
         file: "mic"
@@ -133,9 +144,9 @@ Singleton {
         shape: root.there && root.hearing && root.paged ? "on" : ""
         make: () => ["setpriv", "--pdeathsig", "TERM", "pw-loopback", "--capture-props", "{ node.name = slosh_hear_in }", "--playback-props", "{ node.name = slosh_hear_out }"]
     }
-    Setter { node: root.node("slosh_eq"); params: root.outGraph ? L.params(root.outGraph) : "" }
-    Setter { node: root.node("slosh_fx_in"); params: root.micOn ? L.params(root.voiceGraph) : "" }
-    Setter { node: root.v.shareOn ? root.node("slosh_share_in") : null; params: L.params(root.shareGraph) }
+    Setter { node: eq.fits ? root.node("slosh_eq", eq.nick) : null; params: root.outGraph ? L.params(root.outGraph) : "" }
+    Setter { node: mic.fits ? root.node("slosh_fx_in") : null; params: root.micOn ? L.params(root.voiceGraph) : "" }
+    Setter { node: root.v.shareOn && mic.fits ? root.node("slosh_share_in") : null; params: L.params(root.shareGraph) }
 
     // Apps come and go, and so do their links
     readonly property string toShare: there && v.shareOn && node("slosh_share_in") && node("slosh_mix_in")
@@ -166,6 +177,7 @@ Singleton {
         case "saveLab": return saveLab(value);
         case "useLab": useLab(value); break;
         case "forgetLab": forgetLab(value); break;
+        case "resetLab": resetLab(); break;
         case "route": { const [key, name] = value.split(" "), a = Audio.apps.find(a => a.key === key); if (a) Audio.route(a, name ?? ""); break; }
         case "tab": Ui.tab = value; break;
         case "phones": Headphones.words = value; break;

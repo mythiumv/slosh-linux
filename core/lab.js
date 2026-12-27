@@ -241,10 +241,11 @@ function plan(v, spec, freqs, values, head, plain) {
     p.active = v.eqOn || p.head.length > 0 || v.boostOn || v.outFx !== "none" || [p.bass, p.vocals, p.treble, p.bassBoost, p.distortion, p.pitch, p.reverb].some(x => x !== 0);
     return p;
 }
-function outConfig(graph) {
+// The quantum stays put, or every app that wants a smaller one would be heard as a pop when it starts and stops
+function outConfig(graph, nick) {
     return config([chain("Slosh equalizer", graph,
-        { "node.name": "slosh_eq", "media.class": "Audio/Sink", "filter.smart": true, "filter.smart.name": "slosh-eq" },
-        { "node.name": "slosh_eq_out", "node.passive": true })]);
+        { "node.name": "slosh_eq", "node.nick": nick, "media.class": "Audio/Sink", "filter.smart": true, "filter.smart.name": "slosh-eq" },
+        { "node.name": "slosh_eq_out", "node.nick": nick, "node.passive": true, "node.force-quantum": 1024 })]);
 }
 
 // Headphone profiles, as AutoEQ writes them. Returns { preamp, bands } or null.

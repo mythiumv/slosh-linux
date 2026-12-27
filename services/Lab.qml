@@ -31,7 +31,7 @@ Singleton {
     // What is turned down to nothing leaves the filter a moment later, as taking it
     // out starts the filter over, and a slider may only be on its way past 0
     property var stay: ({})
-    readonly property string parts: JSON.stringify({ any: active, distortion: plan.distortion > 0, pitch: plan.pitch !== 0, reverb: plan.reverb > 0 })
+    readonly property string parts: JSON.stringify({ any: active, pitch: plan.pitch !== 0 })
     onPartsChanged: { const now = JSON.parse(parts); for (const k in stay) now[k] = now[k] || stay[k]; stay = now; leave.restart(); }
     Timer { id: leave; interval: 4000; onTriggered: root.stay = JSON.parse(root.parts) }
     readonly property var outGraph: active || stay.any ? L.outGraph(Object.assign({ stay: stay }, plan)) : null

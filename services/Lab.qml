@@ -25,7 +25,7 @@ Singleton {
     readonly property string preset: L.nameOf(gains, freqs, own)
     // All there is between the apps and the output
     property bool plain: false      // To compare: lets the sound pass by all of it
-    readonly property var plan: L.plan(v, Schema.byKey, freqs, gains, Headphones.profile, plain)
+    readonly property var plan: L.plan(v, Schema.byKey, freqs, gains, Headphones.profile, plain, (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/slosh-hall")
     readonly property bool active: plan.active
     onActiveChanged: if (!active) plain = false
     // What is turned down to nothing leaves the filter a moment later, as taking it

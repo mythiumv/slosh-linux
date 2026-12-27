@@ -213,18 +213,19 @@ add("lab", "Equalizer", [
     int("eqRange", "Slider range", 12, 3, 24, "dB"),
 ]);
 add("lab", "Tone", [
-    drawn(slider("bassBoost", "Bass Boost", 0, 0, 100, 600, "%", "Real low end, on top of the equalizer")),
+    drawn(slider("bassBoost", "Bass Boost", 0, 0, 100, 600, "%", "A layer of low end under the song")),
     drawn(slider("bass", "Bass", 0, -150, 150, 600, "%", "Everything below about 150 Hz")),
     drawn(slider("vocals", "Vocals", 0, -150, 150, 600, "%", "Presence and clarity of voices")),
     drawn(slider("treble", "Treble", 0, -150, 150, 600, "%", "Everything above about 5 kHz")),
     drawn(slider("strength", "Strength", 100, -150, 150, 600, "%", "How strongly the equalizer, Bass, Vocals and Treble act. 0 is none, below 0 turns them around"))
 ]);
 add("lab", "Effects", [
-    drawn(slider("distortion", "Distortion", 0, 0, 100, 600, "%", "From warm to heavily clipped")),
+    drawn(slider("distortion", "Distortion", 0, 0, 100, 600, "%", "A dirty copy under the clean song")),
     drawn(slider("pitch", "Pitch", 0, -12, 12, 24, "st", "Semitones, at the same speed. Delays the sound a little, which videos can show")),
-    drawn(slider("reverb", "Reverb", 0, 0, 100, 600, "%", "")),
-    drawn(slider("room", "Room size", 50, 0, 100, 100, "%", "Of the reverb")),
-    drawn(slider("damping", "Damping", 50, 0, 100, 100, "%", "Soft walls take the highs out of the reverb")),
+    drawn(slider("reverb", "Reverb", 0, 0, 100, 600, "%", "A room around the song, which stays as it is")),
+    drawn(slider("echo", "Echo", 0, 0, 100, 600, "%", "Comes back every 0.3 seconds")),
+    drawn(slider("room", "Room size", 50, 0, 100, 100, "%", "Of the reverb. 50 rings for about half a second, 100 for four")),
+    drawn(slider("damping", "Damping", 0, 0, 100, 100, "%", "Soft walls take the highs out of the reverb")),
     drawn(choice("outFx", "Output effect", "none", ["none", "slowed style", "nightcore style", "8D", "vinyl", "radio", "concert hall", "next room", "underwater"], "For everything you hear")),
     drawn(text("labBoosts", "Boosted sliders", "", "Sliders whose Boost is on, separated by commas")),
     drawn(text("labSaved", "Your Audio Lab presets", "", ""))
@@ -244,6 +245,7 @@ add("lab", "Boost limits", [], [
     int("strengthLimit", "Strength", 400, 150, 600, "%"),
     int("distortionLimit", "Distortion", 400, 100, 600, "%"),
     int("reverbLimit", "Reverb", 400, 100, 600, "%"),
+    int("echoLimit", "Echo", 400, 100, 600, "%"),
     int("pitchLimit", "Pitch", 24, 12, 24, "semitones")
 ]);
 add("lab", "App volumes", [

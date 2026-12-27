@@ -150,24 +150,33 @@ function held(spec, v) { const l = limits(spec, v); return Math.max(l.low, Math.
 // Effects on what you hear. `pitch`, `reverb`, `room` and `damp` add to the sliders,
 // the steps are the microphone's, with some that need two channels.
 const outEffects = {
-    "slowed style": { about: "Lower and dreamy, with a long echo. Live sound cannot really be slowed down, so the tempo stays", pitch: -3, reverb: 45, room: 70, damp: 45, steps: [{ shelf: 6000, db: -4 }, { low: 25 }] },
+    "slowed style": { about: "Lower and dreamy, with a long echo. Live sound cannot really be slowed down, so the tempo stays", pitch: -3, reverb: 140, room: 88, damp: 45, steps: [{ shelf: 6000, db: -4 }, { low: 25 }] },
     "nightcore style": { about: "Higher and brighter. Live sound cannot really be sped up, so the tempo stays", pitch: 4, steps: [{ shelf: 5000, db: 3 }] },
-    "8D": { about: "Circles around your head. Made for headphones", reverb: 14, room: 45, damp: 40, steps: [{ circle: 0.11 }] },
+    "8D": { about: "Circles around your head. Made for headphones", reverb: 200, room: 58, damp: 40, steps: [{ circle: 0.11 }] },
     "vinyl": { about: "An old record, with its crackle", steps: [{ low: 45 }, { high: 9000 }, { vinyl: 1 }] },
     "radio": { about: "A small kitchen radio", steps: [{ mono: 1 }, { low: 280 }, { low: 280 }, { high: 4200 }, { high: 4200 }, { peak: 1600, q: 1, db: 4 }, { drive: 2.2 }, { clip: 0.6 }] },
-    "concert hall": { about: "From a seat in the middle of a big hall", reverb: 60, room: 85, damp: 35, steps: [{ shelf: 7000, db: -2 }] },
-    "next room": { about: "The party is behind that wall", reverb: 18, room: 25, damp: 80, steps: [{ high: 420 }, { high: 700 }, { peak: 90, q: 0.8, db: 4 }] },
-    "underwater": { about: "Muffled and swaying", reverb: 25, room: 40, damp: 90, steps: [{ high: 420 }, { high: 420 }, { drive: 1.6 }, { wobble: 0.7, depth: 0.3 }] }
+    "concert hall": { about: "From a seat in the middle of a big hall", reverb: 280, room: 92, damp: 35, steps: [{ shelf: 7000, db: -2 }] },
+    "next room": { about: "The party is behind that wall", reverb: 290, room: 58, damp: 80, steps: [{ high: 420 }, { high: 700 }, { peak: 90, q: 0.8, db: 4 }] },
+    "underwater": { about: "Muffled and swaying", reverb: 290, room: 62, damp: 90, steps: [{ high: 420 }, { high: 420 }, { drive: 1.6 }, { wobble: 0.7, depth: 0.3 }] }
 };
 function outAbout(name) { return outEffects[name]?.about ?? "Pick a mood for everything you hear"; }
+
+// The rooms reverb is made of, by Room size and seconds. scripts/filter.py makes them: noise that fades, as in Riff, where it is 0.6 s.
+const halls = [[0, 0.2], [50, 0.6], [75, 1.5], [100, 4]];
+// How much of a room is in this size, equally loud all the way
+function share(size, i) {
+    const at = halls[i][0], next = halls[size < at ? i - 1 : i + 1]?.[0];
+    return size === at ? 1 : next === undefined || Math.abs(size - at) >= Math.abs(next - at) ? 0 : Math.cos(Math.PI / 2 * (size - at) / (next - at));
+}
 
 // Everything you hear, left and right. `p` is made by plan() below.
 function outGraph(p) {
     const nodes = [], links = [], tie = (from, to) => links.push({ output: from, input: to });
     let count = 0, l, r;
-    const add = (name, label, control, plugin) => {
+    const add = (name, label, control, plugin, config) => {
         const n = plugin ? { type: "ladspa", name: name, plugin: plugin, label: label } : { type: "builtin", name: name, label: label };
         if (control) n.control = control;
+        if (config) n.config = config;
         nodes.push(n);
         return name;
     };
@@ -200,18 +209,9 @@ function outGraph(p) {
     for (const b of p.head) pair(b.label, { Freq: b.freq, Q: b.q, Gain: b.gain });
     // Not PipeWire's own bands: those forget the sound so far whenever they change, which pops
     for (const b of eqBands(p)) pair("singlePara", { "Gain (dB)": b.gain, "Frequency (Hz)": b.freq, "Bandwidth (octaves)": octaves(b) }, "single_para_1203", "Input", "Output");
+    // Bass comes last, as a layer of its own
     const [bass, vocals, treble, bassBoost] = toneBands(p), shelf = (side, b) => ({ [side + "-shelving gain (dB)"]: b.gain, [side + "-shelving frequency (Hz)"]: b.freq, [side + "-shelving slope"]: slope(b) });
-    pair("triplePara", Object.assign(shelf("Low", bass), shelf("High", treble), { "Band 1 gain (dB)": vocals.gain, "Band 1 frequency (Hz)": vocals.freq, "Band 1 bandwidth (octaves)": octaves(vocals) }), "triple_para_1204", "Input", "Output");
-    pair("triplePara", shelf("Low", bassBoost), "triple_para_1204", "Input", "Output");
-    // Distortion bends what is above the loudness of the moment, so quiet and loud music get the same, as loud as they were
-    // PipeWire holds controls within 10, so what gets bigger goes in twice.
-    const drive = Math.pow(10, Math.min(4, 2.6 * Math.pow(p.distortion / 100, 0.6))) - 1, clean = [l, r];
-    times(clean); add("power", "mixer", { "Gain 1": 0.005, "Gain 2": 0.005 }); tie(l, "power:In 1"); tie(r, "power:In 2");
-    add("powerslow", "bq_lowpass", { Freq: 25, Q: 0.5 }); add("powerleast", "clamp", { Min: 1e-8, Max: 100 }); add("quieter", "recip");
-    tie("power:Out", "powerslow:In"); tie("powerslow:Out", "powerleast:In"); tie("powerleast:Out", "quieter:In");
-    [l, r] = clean;
-    const dirt = glide("dirt", Math.sqrt(drive) / 10, 0), again = glide("again", Math.pow(1 + drive, 0.25), 1);
-    bend(2, ["quieter:Out", "quieter:Out"], dirt, dirt); times(again, again);
+    pair("triplePara", Object.assign(shelf("High", treble), { "Band 1 gain (dB)": vocals.gain, "Band 1 frequency (Hz)": vocals.freq, "Band 1 bandwidth (octaves)": octaves(vocals) }), "triple_para_1204", "Input", "Output");
     if (p.pitch || p.stay?.pitch) {
         const cents = Math.round(p.pitch * 100), octaves = Math.trunc(cents / 1200), rest = cents - octaves * 1200, semitones = Math.trunc(rest / 100);
         stereo("pitch", "rubberband-live-pitchshifter-stereo", { Octaves: octaves, Semitones: semitones, Cents: rest - semitones * 100, "Formant Preserving": 0, "Wet-Dry Mix": 0 }, "ladspa-rubberband", ["Input L", "Input R"], ["Output L", "Output R"]);
@@ -235,22 +235,44 @@ function outGraph(p) {
             const n = pair("mult", null, null, "In 1"); tie("orbitl:Out", n + "l:In 2"); tie("orbitr:Out", n + "r:In 2");
         }
     }
-    const a = l, b = r, x = curve(p.reverb), room = p.room / 100, damp = p.damping / 100;
-    add("hallin", "mixer", { "Gain 1": 0.5, "Gain 2": 0.5 }); tie(a, "hallin:In 1"); tie(b, "hallin:In 2");
-    add("hall", "gverb", { "Roomsize (m)": p.size, "Reverb time (s)": 0.4 * Math.pow(15, room), Damping: damp, "Input bandwidth": 1 - damp / 2, "Dry signal level (dB)": -70, "Early reflection level (dB)": -12, "Tail level (dB)": -8 }, "gverb_1216");
-    tie("hallin:Out", "hall:Input");
-    times(glide("dry", 1 / (1 + 0.6 * x), 1)); const dry = [l, r];
-    l = "hall:Left output"; r = "hall:Right output"; times(glide("wet", 2.4 * x, 0)); sum(dry);
+    // Distortion, echo and reverb as the player Riff has them: beside the song, which stays as it is
+    const song = [l, r], wet = [], x = p.distortion / 100, k = 250 * Math.max(x, 0.01);
+    const layer = (name, value) => { times(glide(name, value, 0)); wet.push([l, r]); [l, r] = song; };
+    // Riff bends quiet sound up to the loudness of loud sound, a shock from an app that is turned down. So `level` goes in and out of it.
+    add("power", "mixer", { "Gain 1": 5, "Gain 2": 5 }); add("powerslow", "bq_lowpass", { Freq: 10, Q: 0.5 }); add("powerleast", "clamp", { Min: 1e-8, Max: 100 }); add("level", "sqrt");
+    times(song); tie(l, "power:In 1"); tie(r, "power:In 2"); tie("power:Out", "powerslow:In"); tie("powerslow:Out", "powerleast:In"); tie("powerleast:Out", "level:In"); [l, r] = song;
+    const level = ["level:Out", "level:Out"];
+    // x * (3 + k) * 20deg / (pi + k * |x|), with some more bass on both sides of it so that the bass leads
+    pair("bq_lowshelf", { Freq: 90, Q: 0.707, Gain: 6 }); const hot = [l, r];
+    pair("abs"); const size = [l, r]; [l, r] = level; times(glide("dirt", Math.PI / k, 0)); sum(size); pair("recip"); times(hot, level); pair("bq_lowshelf", { Freq: 90, Q: 0.707, Gain: 6 });
+    layer("dirty", 0.75 * x * Math.PI / 9 * (1 + 3 / k));
+    for (const c of "lr") add("echo" + c, "delay", { "Delay (s)": 0.3, Feedback: 0.35, Feedforward: 0 }, null, { "max-delay": 1 });
+    tie(l, "echol:In"); tie(r, "echor:In"); l = "echol:Out"; r = "echor:Out"; layer("echoes", p.echo / 100);
+    // Room size is a mix of the two rooms next to it, as loading another one would start the filter over
+    halls.forEach((hall, i) => {
+        for (const c of "lr") add("hall" + i + c, "convolver", null, null, { filename: p.halls + i + ".wav", channel: c === "l" ? 0 : 1, gain: 0.005627 });
+        tie(l, "hall" + i + "l:In"); tie(r, "hall" + i + "r:In"); l = "hall" + i + "l:Out"; r = "hall" + i + "r:Out"; layer("size" + i, share(p.room, i));
+    });
+    const rooms = wet.splice(-halls.length); [l, r] = rooms[0]; rooms.slice(1).forEach(w => sum(w)); const bright = [l, r];
+    pair("bq_lowpass", { Freq: 1500, Q: 0.5 }); times(glide("soft", p.damping / 100, 0)); const soft = [l, r];
+    [l, r] = bright; times(glide("hard", 1 - p.damping / 100, 1)); sum(soft); layer("wet", p.reverb / 100);
+    times(glide("clean", Math.max(0, 1 - 0.4 * x), 1)); wet.forEach(w => sum(w));
+    // They add up, so all of it goes down by as much as that is louder
+    times(glide("trim", 1 / Math.max(1, Math.hypot(Math.max(0, 1 - 0.4 * x) + 0.7 * x, 0.45 * p.reverb / 100, 1.07 * p.echo / 100)), 1));
+    times(glide("loud", p.loud, 1));
+    // Bass: only what the sliders add, with a ceiling of its own. So it never pushes the song around, which makes a little room for it.
+    const all = [l, r], over = g => g > 1 ? 1 - Math.pow(g, -2) : 0;
+    pair("triplePara", shelf("Low", bass), "triple_para_1204", "Input", "Output"); pair("triplePara", shelf("Low", bassBoost), "triple_para_1204", "Input", "Output"); sum(all, -1);
+    const added = [l, r]; const wall = glide("wall", Math.sqrt(over(p.deep) * 60), 0); bend(4, wall, wall); const deep = [l, r];
+    // Small speakers cannot play it, but its overtones, and it is heard in them
+    sum(added, -1); pair("bq_highpass", { Freq: 180, Q: 0.707 }); times(glide("tones", over(p.deep) * 6 * Math.min(1, 3 / p.deep), 0)); sum(deep); const more = [l, r];
     // What goes over full scale is bent, as the limiter alone would only turn it all down again.
     // The lows are bent on their own first, so that they push the rest away less.
-    times(glide("loud", p.loud, 1));
-    const all = [l, r], over = g => g > 1 ? 1 - Math.pow(g, -2) : 0;
-    pair("bq_lowpass", { Freq: 150, Q: 0.5 }); const lows = [l, r];
+    [l, r] = all; pair("bq_lowpass", { Freq: 150, Q: 0.5 }); const lows = [l, r];
     [l, r] = all; sum(lows, -1); const rest = [l, r];
-    [l, r] = lows; bend(4, glide("floor", over(p.loud * p.lows) * 10, 0)); const bent = [l, r];
-    // What the bending added are overtones: small speakers can play those, and the lows are heard in them
-    sum(lows, -1); pair("bq_highpass", { Freq: 180, Q: 0.707 }); times(glide("tones", over(p.deep) * 8, 0)); sum(bent); sum(rest);
-    bend(4, glide("roof", over(p.loud * p.lows), 0));
+    [l, r] = lows; bend(4, glide("floor", over(p.loud * p.lows) * 10, 0)); sum(rest);
+    times(glide("space", Math.pow(Math.max(1, p.deep), -0.03), 1)); sum(more);
+    bend(4, glide("roof", over(p.loud * p.lows * Math.max(1, p.deep)), 0));
     // The way around all of it, to compare. Switching takes no restart, so nothing drops out.
     times(glide("mine", p.plain ? 0 : 1, 1)); const mine = [l, r];
     l = start + "l:Out"; r = start + "r:Out"; times(glide("plain", p.plain ? 1 : 0, 0)); sum(mine);
@@ -259,18 +281,18 @@ function outGraph(p) {
     return { nodes: nodes, links: links, inputs: [start + "l:In", start + "r:In"], outputs: [l, r] };
 }
 // From the settings to what outGraph() needs. `spec` gives a slider's limits, `head` is a headphone profile.
-function plan(v, spec, freqs, values, head, plain) {
+function plan(v, spec, freqs, values, head, plain, files) {
     const at = key => held(spec[key], v), strength = curve(at("strength")), fx = outEffects[v.outFx] ?? { steps: [] };
     const p = {
         freqs: freqs, gains: values.map(g => v.eqOn ? cap(g * strength) : 0), q: v.eqWidth,
         head: head?.bands ?? [], loud: gain((head?.preamp ?? 0) + (v.eqOn ? v.eqLevel : 0)) * (v.boostOn ? v.boostAt / 100 : 1),
         bass: cap(decibels(at("bass")) * strength), vocals: cap(decibels(at("vocals")) * strength), treble: cap(decibels(at("treble")) * strength), bassBoost: decibels(at("bassBoost")),
         distortion: at("distortion"), pitch: Math.max(-36, Math.min(36, at("pitch") + (fx.pitch ?? 0))),
-        reverb: at("reverb") + (fx.reverb ?? 0), room: at("reverb") > 0 ? v.room : fx.room ?? v.room, damping: at("reverb") > 0 ? v.damping : fx.damp ?? v.damping,
-        size: 5 + 145 * Math.pow((fx.room ?? 50) / 100, 2), steps: fx.steps, plain: plain
+        reverb: at("reverb") + (fx.reverb ?? 0), echo: at("echo"), halls: files, room: at("reverb") > 0 ? v.room : fx.room ?? v.room, damping: at("reverb") > 0 ? v.damping : fx.damp ?? v.damping,
+        steps: fx.steps, plain: plain
     };
-    p.deep = gain(bandsAt(60, toneBands(p))); p.lows = p.deep * gain(bandsAt(60, p.head.concat(eqBands(p))));
-    p.active = v.eqOn || p.head.length > 0 || v.boostOn || v.outFx !== "none" || [p.bass, p.vocals, p.treble, p.bassBoost, p.distortion, p.pitch, p.reverb].some(x => x !== 0);
+    p.deep = gain(bandsAt(60, toneBands(p))); p.lows = gain(bandsAt(60, p.head.concat(eqBands(p))));
+    p.active = v.eqOn || p.head.length > 0 || v.boostOn || v.outFx !== "none" || [p.bass, p.vocals, p.treble, p.bassBoost, p.distortion, p.pitch, p.reverb, p.echo].some(x => x !== 0);
     return p;
 }
 // The quantum stays put, or every app that wants a smaller one would be heard as a pop when it starts and stops
@@ -325,7 +347,7 @@ function headphones(list, words, limit) {
 function fileName(name) { return String(name).replace(/[\/\x00-\x1f]/g, " ").replace(/^\.+/, "").trim().slice(0, 90); }
 
 // Presets for the whole page: everything about what you hear, but not the headphones or the microphone
-const whole = ["eqOn", "eqGains", "eqFreqs", "eqWidth", "eqLevel", "bassBoost", "bass", "vocals", "treble", "strength", "distortion", "pitch", "reverb", "room", "damping", "outFx", "labBoosts"];
+const whole = ["eqOn", "eqGains", "eqFreqs", "eqWidth", "eqLevel", "bassBoost", "bass", "vocals", "treble", "strength", "distortion", "pitch", "reverb", "echo", "room", "damping", "outFx", "labBoosts"];
 function savedLabs(text) {
     try { const all = JSON.parse(text || "{}"); return all && typeof all === "object" && !Array.isArray(all) ? all : {}; } catch (e) { return {}; }
 }

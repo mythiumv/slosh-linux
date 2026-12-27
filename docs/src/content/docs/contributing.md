@@ -45,4 +45,4 @@ npm run dev
 
 ## License
 
-[MIT](https://github.com/mythiumv/slosh-linux/blob/main/LICENSE). Headphone profiles come from [AutoEQ](https://github.com/jaakkopasanen/AutoEq) by Jaakko Pasanen (MIT) and the people who measured them. The limiter and reverb are Steve Harris's LADSPA plugins, the pitch comes from [Rubber Band](https://breakfastquay.com/rubberband/); both are installed as packages.
+[MIT](https://github.com/mythiumv/slosh-linux/blob/main/LICENSE). Headphone profiles come from [AutoEQ](https://github.com/jaakkopasanen/AutoEq) by Jaakko Pasanen (MIT) and the people who measured them. The reverb, distortion and echo work the way they do in the player [Riff](https://github.com/rootscripts/riff) (MIT). The limiter and the equalizer's filters are Steve Harris's LADSPA plugins, the pitch comes from [Rubber Band](https://breakfastquay.com/rubberband/); both are installed as packages.

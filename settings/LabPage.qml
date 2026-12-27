@@ -176,7 +176,7 @@ Column {
             width: parent.width; spacing: 6
             Repeater { model: Schema.byKey.outFx.options; Btn { required property string modelData; text: modelData.charAt(0).toUpperCase() + modelData.slice(1); on: Config.v.outFx === modelData; onClicked: Config.set("outFx", modelData) } }
         }
-        Repeater { model: ["distortion", "pitch", "reverb", "room", "damping"]; Tuner { required property string modelData; key: modelData } }
+        Repeater { model: ["distortion", "pitch", "echo", "reverb", "room", "damping"]; Tuner { required property string modelData; key: modelData } }
     }
     Card {
         visible: Ui.tab === "sound"

@@ -3,7 +3,7 @@
 Each line on stdin is [nick, config]. A new filter takes the apps over before the old
 one ends, as WirePlumber pauses the player when the output it plays to goes away. The
 last one hands them back to the device, when stdin ends or on SIGTERM."""
-import json, os, select, signal, subprocess, sys, time
+import array, json, math, os, random, select, signal, subprocess, sys, time, wave
 
 def objects(kind):
     # Something that changes meanwhile can make it unreadable, which must not look like nothing is linked
@@ -16,6 +16,16 @@ def linked(end, node): return any(o["info"][end + "-node-id"] == node for o in o
 def until(seconds, done):
     end = time.monotonic() + seconds
     while not done() and time.monotonic() < end: time.sleep(0.02)
+
+def halls(where, seconds=(0.2, 0.6, 1.5, 4)):
+    """Rooms for the reverb, `halls` in core/lab.js: noise that fades away, other noise on each side"""
+    for i, long in enumerate(seconds):
+        path = f"{where}{i}.wav"
+        if os.path.exists(path): continue
+        dice, n = random.Random(i), round(48000 * long)
+        noise = array.array("h", [round(32767 * dice.uniform(-1, 1) * math.exp(-4 * (k // 2) / n)) for k in range(2 * n)])
+        with wave.open(path + ".new", "wb") as w: w.setnchannels(2); w.setsampwidth(2); w.setframerate(48000); w.writeframes(noise.tobytes())
+        os.rename(path + ".new", path)
 
 running = []        # (nick, process), the newest last
 def start(nick, conf):
@@ -54,7 +64,9 @@ def serve():
 
 if __name__ == "__main__":
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
-    try: code = serve()
+    try:
+        halls(os.path.dirname(sys.argv[1]) + "/slosh-hall")
+        code = serve()
     finally:
         signal.signal(signal.SIGTERM, signal.SIG_IGN)
         for one in running: retire(*one)

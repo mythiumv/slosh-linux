@@ -9,7 +9,7 @@ Audio Lab is under **Sound › Audio Lab** in the settings. Everything in it is 
 
 - **Equalizer:** 23 presets, from Deep bass to Footsteps, or your own. Save yours under a name.
 - **Tone:** Bass Boost, Bass, Vocals and Treble. **Strength** decides how strongly they and the equalizer act; below 0 it turns them around.
-- **Effects:** Distortion, Pitch and Reverb.
+- **Effects:** Distortion, Pitch, Echo and Reverb with its Room size and Damping. Distortion, Echo and Reverb are laid over the song.
 - **Moods:** slowed style, nightcore style, 8D, vinyl, radio, concert hall, next room and underwater.
 - **Sound Boost:** lets the volume go up to 400%. A limiter keeps it from clipping.
 

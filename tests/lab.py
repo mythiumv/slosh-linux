@@ -1,5 +1,5 @@
 """Audio Lab on a sound server of its own, where nothing can be heard. Only through nested.sh:
-tests/nested.sh 1 "python3 $PWD/tests/lab.py eq|tone|presets|boost|most|pitch|distort|moods|phones|apps|viz|slider|voice|own|share|page|bands"
+tests/nested.sh 1 "python3 $PWD/tests/lab.py eq|tone|presets|boost|most|pitch|distort|moods|phones|apps|viz|slider|voice|own|share|page|bands|steady"
 """
 import array, json, math, os, re, signal, struct, subprocess, sys, time, wave
 HERE = os.path.dirname(os.path.abspath(__file__)); R = os.environ["XDG_RUNTIME_DIR"]
@@ -290,6 +290,36 @@ if PART == "slider":    # With the pointer: Bass Boost and Bass, below the equal
     mouse(f"m 1296 {BASS} w 80 d 272 w 40 u 272 w 60 d 272 w 40 u 272 w 60 d 272 w 40 u 272 w 200 k 10 w 30 k 10 w 30 k 10 w 30 k 28 w 400"); ok("too much ends at the limit", get("bass") == 150, get("bass"))
     press(1372, BASS); press(1233, BASS); a = get("bass"); mouse(f"m 1121 {BASS} w 80 d 272 w 60 m 1300 {BASS} w 60 u 272 w 300"); ok("Boost goes further", (a, get("bass")) == (155, 400), (a, get("bass"))); press(1372, BASS); ok("and without it the value comes back", get("bass") == 150, get("bass"))
     press(974, BASS); ok("the arrow is the way back", get("bass") == 0, get("bass")); press(1009, BOOST); ok("minus stops at the end", get("bassBoost") == 0, get("bassBoost")); time.sleep(5)
+
+if PART == "steady":    # A player with its music in a child, as browsers have it. WirePlumber pauses it when its output goes away.
+    tones("song", [440], 5000, 200)
+    music = ["pw-play", "-P", "{ node.name=song }", R + "/song.wav"]
+    song = subprocess.Popen([sys.executable, "-c", f"import subprocess, sys; sys.argv = ['song.py', 'alpha:Song:Playing']; subprocess.Popen({music}); exec(open({HERE + '/song.py'!r}).read())"], stdin=subprocess.PIPE, stdout=open(R + "/calls", "w")); time.sleep(1.5)
+    paused = lambda: open(R + "/calls").read().split("\n")[:-1]
+    def during(do, seconds):
+        """The longest silence in ms, and the peak, of all that is heard meanwhile"""
+        f = R + "/long.raw"; p = bg("pw-record", "--raw", "--format", "f32", "--rate", "48000", "--channels", "2", "-P", "{ node.name=recorder node.autoconnect=false }", f); time.sleep(.4)
+        [sh("pw-link", f"real_a:monitor_{c}", f"recorder:input_{c}") for c in ("FL", "FR")]; time.sleep(.3); do(); time.sleep(seconds); p.send_signal(signal.SIGINT); p.wait()
+        d = array.array("f", open(f, "rb").read()[:os.path.getsize(f) // 8 * 8])[::2]; at = next(i for i, x in enumerate(d) if abs(x) > .01); most = run = 0
+        for x in d[at:]: run = run + 1 if abs(x) < 1e-3 else 0; most = max(most, run)
+        return round(most / 48, 1), round(max(map(abs, d)), 2)
+    act("phones", "zeta one"); time.sleep(.5)
+    for what, do, wait in (("the equalizer on", lambda: put("eqOn", True), 2.5), ("reverb", lambda: put("reverb", 40), 2.5), ("pitch", lambda: put("pitch", 3), 2.5), ("distortion", lambda: put("distortion", 100), 2.5), ("a mood", lambda: put("outFx", "radio"), 2.5), ("another mood", lambda: put("outFx", "8D"), 2.5),
+        ("headphones", lambda: act("phone", "0"), 2.5), ("compare", lambda: act("plain", "1"), 1), ("compare off", lambda: act("plain", "0"), 1), ("pitch and reverb back to 0", lambda: (put("pitch", 0), put("reverb", 0)), 6),
+        ("the equalizer off", lambda: put("eqOn", False), 2.5), ("everything off", lambda: act("resetLab"), 0), ("and the headphones", lambda: put("headphones", ""), 6.5)):
+        was = len(paused()); gap, peak = during(do, wait); ok(f"{what}: no pause, {gap} ms of silence", paused()[was:] == [] and gap < 120, (paused()[was:], gap))
+    ok("all off, it is gone", not children() and ("song", "real_a") in graph(), (children(), graph()))
+    was = len(paused()); gap, peak = during(lambda: [put("pitch", n % 5 + 1 if n % 2 else 0, .1) for n in range(20)] + [put("outFx", fx, .3) for fx in ("radio", "vinyl", "8D", "underwater", "vinyl")], 4); ok(f"changing it wildly: {gap} ms at most", paused()[was:] == [] and gap < 120 and len(children()) == 1 and ("song", "slosh_eq") in graph(), (paused()[was:], gap, children(), graph()))
+    put("outFx", "none"); put("pitch", 0, 0); put("eqOn", True, 6.5)
+    gap, peak = during(lambda: put("distortion", 100), 2); after = during(lambda: None, 1)[1]; ok("the filter on its way out is left alone", peak < after * 1.5, (peak, after)); put("distortion", 0, 6.5)
+    def quantum(): o = sh("timeout", "3", "pw-top", "-b", "-n", "2").splitlines(); return next(l.split()[2] for l in reversed(o) if l.split()[-1:] == ["real_a"])
+    a = quantum(); small = play("song", "--latency", "128"); time.sleep(1); b = quantum(); small.kill(); ok("another app does not change how often the device is filled", a == b == "1024", (a, b))
+    was = len(paused()); kids = children(); pid = int(kids[0].split()[0]); os.kill(pid, signal.SIGKILL); time.sleep(2.5); ok("a filter that dies comes back", children() and children() != kids and ("song", "slosh_eq") in graph(), (kids, children()))
+    was = len(paused()); sh("pw-cli", "destroy", str(node("real_a"))); time.sleep(1); ok("unplugging the device still pauses", paused()[was:] == ["alpha Pause"], paused()[was:]); device("real_a", "Audio/Sink", 1000); time.sleep(2)
+    was = len(paused()); gap, peak = during(lambda: os.kill(q.pid, signal.SIGKILL), 1.5); q.wait(); nothing_left("killing Slosh ends it"); ok(f"without a pause, {gap} ms of silence", paused()[was:] == [] and gap < 120 and ("song", "real_a") in graph(), (paused()[was:], gap, graph()))
+    q = subprocess.Popen(["qs", "-p", D], env=env, stdout=open(S + "/mouse.txt", "w"), stderr=subprocess.STDOUT); time.sleep(5); ok("started again, it is back", ("song", "slosh_eq") in graph(), graph())
+    was = len(paused()); gap, peak = during(q.terminate, 1.5); nothing_left("so does quitting"); ok(f"without a pause, {gap} ms of silence", paused()[was:] == [] and gap < 120 and ("song", "real_a") in graph(), (paused()[was:], gap, graph()))
+    song.kill(); [os.kill(int(l.split()[0]), signal.SIGKILL) for l in sh("ps", "-eo", "pid,args").splitlines() if "pw-play" in l and R in l]
 
 if PART == "page":
     tones("song", [440], 2000); song = play("song"); time.sleep(.5)

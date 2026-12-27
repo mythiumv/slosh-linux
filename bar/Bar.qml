@@ -222,7 +222,9 @@ PanelWindow {
             return;
         }
         // Only slingshot once the cursor has settled on the other side
-        const crosses = wanted.end !== aimed.end && Config.v.slingshot && Config.v.animations;
+        // Shorter ways go straight across
+        const far = Math.abs(wanted.a + wanted.b - aimed.a - aimed.b) / 2 > span * 2 / 3;
+        const crosses = far && wanted.end !== aimed.end && Config.v.slingshot && Config.v.animations;
         if (crosses && !flight && !mayLaunch) {
             if (!launchTimer.running) launchTimer.start();
             if (!rest || rest.end !== aimed.end) return;

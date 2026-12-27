@@ -14,6 +14,7 @@ description: Every key, click and scroll of Slosh, and how to change them.
 | Super+. | Emoji |
 | Ctrl+Shift+Esc | Task manager |
 | Alt+Tab | Switch windows |
+| Ctrl+Alt+Del | Log out, restart or shut down |
 
 **Control › Shortcuts** turns them on and off, and picks what Super alone opens. Other keys can be set in System Settings › Shortcuts › Slosh.
 

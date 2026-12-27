@@ -29,7 +29,7 @@ The plus button turns on editing: add what is missing, remove what you never use
 | Miniplayer | Hides and shows the player on the bar | `player` |
 | Screenshot | Pick an area | `screenshot` |
 | Lock | Locks the screen | `lock` |
-| Power | Asks whether to shut down or restart | `session` |
+| Power | Opens the [screen to log out, restart or shut down](../tools/#leaving) | `session` |
 
 Your own [command modules](../profiles/#custom-modules) can go in there too, as `custom:` and their name.
 

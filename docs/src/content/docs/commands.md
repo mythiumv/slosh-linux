@@ -28,6 +28,7 @@ Calling the same one again closes it, except for the settings.
 | `emoji` | Emoji |
 | `telemetry` | Telemetry |
 | `tasks` | The task manager |
+| `power` | The screen to log out, restart or shut down |
 | `settings` | The settings |
 | `page lab` | The settings on one page |
 | `open firefox` | An app, by the name of its desktop file |

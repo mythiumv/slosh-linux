@@ -94,11 +94,10 @@ Sheet {
         anchors.bottom: parent.bottom; anchors.bottomMargin: 12
         spacing: 4
         Repeater {
-            // The session dialog asks before it does anything
             model: [["configure-symbolic", "Settings", () => Ui.openSettings()],
                 ["system-lock-screen-symbolic", "Lock", () => Quickshell.execDetached(["loginctl", "lock-session"])],
                 ["system-suspend-symbolic", "Sleep", () => Quickshell.execDetached(["systemctl", "suspend"])],
-                ["system-shutdown-symbolic", "Log out, restart or shut down", () => Quickshell.execDetached(["busctl", "--user", "call", "org.kde.LogoutPrompt", "/LogoutPrompt", "org.kde.LogoutPrompt", "promptAll"])]]
+                ["system-shutdown-symbolic", "Log out, restart or shut down", () => Ui.toggle("power", null, 0)]]
             Rectangle {
                 required property var modelData
                 width: 36; height: 36; radius: 18

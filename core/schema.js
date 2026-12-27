@@ -115,7 +115,7 @@ add("motion", "Goo", [
     int("goo", "Goo", 6, 0, 14, "px", "How far shapes melt into each other. Pills close together limit it")
 ]);
 add("motion", "Slingshot", [
-    bool("slingshot", "Slingshot around the screen", true, "Off slides straight across instead")
+    bool("slingshot", "Slingshot around the screen", true, "Only on long ways. Off always slides straight across")
 ], [
     int("slingshotDelay", "Delay", 200, 1, 2000, "ms", "How long the cursor must stay on the other side"),
     int("flight", "Flight time", 290, 120, 1200, "ms"),

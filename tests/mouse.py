@@ -36,6 +36,14 @@ clock=1920-60
 mouse(f"m {clock} {Y} w 120"); a=st(); ok("a quick pass does not launch yet", not a["aimed"]["end"], a["aimed"])
 mouse("m 700 500 w 700")
 mouse(f"m {clock} {Y} w 1500"); s=st(); ok("staying slingshots to the other side", s["aimed"]["end"] and s["aimed"]["a"]<=clock<=s["aimed"]["b"], s)
+stats0=next(p for p in pills if p["side"]=="end")["start"]
+def route(x,y=Y):   # Whether it left the screen on the way
+    call("probe","record"); mouse(f"m {x} {y} w 1300"); f=json.loads(call("probe","recorded")); return any(min(s["blob"])<-20 or max(s["blob"])>1940 for s in f)
+mouse(f"m {start} {Y} w 1300"); ok("a long way goes around", route(clock)); s=st()
+call("slosh","set","sideMargin","250"); mouse("m 900 400 w 1200"); app=json.loads(call("probe","apps"))[-1][1]; mouse(f"m {app} {Y} w 1300")
+near=next(p for p in st()["pills"] if p["side"]=="end"); near=near["start"]+near["length"]/2
+ok("a shorter one goes straight across", near-app<1280 and not route(near) and st()["aimed"]["end"], (app,near,st()["aimed"])); ok("and back", not route(app) and not st()["aimed"]["end"])
+call("slosh","set","sideMargin","12")
 mouse("m 900 400 w 1500"); s=st(); ok("leaving sends it home", not s["aimed"]["end"], s["aimed"])
 def click(x,y,b=0x110): mouse(f"m {x} {y} w 300 d {b} w 60 u {b} w 700")
 click(start,Y); ok("click Start opens the launcher", st()["sheet"]=="launcher", st()["sheet"])

@@ -13,6 +13,8 @@ backup=$config/slosh/plasma-layout-backup
 plasma() { busctl --user --json=short call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s "$1"; }
 stop() { qs -c slosh kill >/dev/null 2>&1 || true; }
 
+reload_bus() { busctl --user call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus ReloadConfig >/dev/null 2>&1 || true; }
+
 # How many panels Plasma has, or nothing when Plasma does not answer
 panels() { plasma 'print(panels().length)' | python3 -c 'import json, sys; print(int(json.load(sys.stdin)["data"][0]))'; }
 
@@ -26,7 +28,8 @@ case ${1:-} in
     [ ! -f "$target/scripts/keys.py" ] || python3 -I "$target/scripts/keys.py" off >/dev/null || true
     [ ! -f "$target/scripts/switcher.py" ] || python3 -I "$target/scripts/switcher.py" off >/dev/null || true
     rm -rf "$target" "$share/kwin/tabbox/slosh" "$share/slosh/bin"
-    rm -f "$config/autostart/slosh.desktop" "$share/applications/slosh.desktop" "$share/applications/slosh-paste.desktop" "$share/icons/hicolor/scalable/apps/slosh.svg"
+    rm -f "$config/autostart/slosh.desktop" "$share/applications/slosh.desktop" "$share/applications/slosh-paste.desktop" "$share/icons/hicolor/scalable/apps/slosh.svg" "$share/dbus-1/services/org.kde.LogoutPrompt.service"
+    reload_bus
     echo "Slosh is gone. Your settings are still in $config/slosh, and what you copied in $share/slosh/clipboard."
     exit ;;
 ''|--replace-panel) ;;
@@ -66,6 +69,13 @@ done
 # And one that hears what is playing, for the visualizer
 if gcc -O2 -I/usr/include/pipewire-0.3 -I/usr/include/spa-0.2 -D_REENTRANT -o "$bin/.new" "$here/sound/bands.c" -lpipewire-0.3 -lm 2>/dev/null; then mv -f "$bin/.new" "$bin/slosh-bands"
 else rm -f "$bin/.new"; echo "The visualizer could not be built, so it stays away. Everything else works."; fi
+# And one that Plasma asks for its logout screen. It opens Slosh's, or Plasma's own when Slosh does not answer.
+if gcc -O2 -o "$bin/.new" "$here/paste/leave.c" -lsystemd 2>/dev/null; then
+    mv -f "$bin/.new" "$bin/slosh-leave"
+    mkdir -p "$share/dbus-1/services"
+    printf '[D-BUS Service]\nName=org.kde.LogoutPrompt\nExec=%s\n' "$bin/slosh-leave" > "$share/dbus-1/services/org.kde.LogoutPrompt.service"
+    reload_bus
+else rm -f "$bin/.new"; echo "Ctrl+Alt+Del keeps Plasma's logout screen, as the helper for it could not be built."; fi
 # Only KWin before 6.8 asks for this before it lets a program press keys
 cat > "$share/applications/slosh-paste.desktop" <<D
 [Desktop Entry]

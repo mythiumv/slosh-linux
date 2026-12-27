@@ -3,7 +3,7 @@ title: The bar
 description: Pills, modules, the blob, the layout editor and where the bar sits.
 ---
 
-The bar is made of pills, and each pill holds one or more modules. One blob moves between them: it rests on the app you are using, follows the cursor, and slingshots around the screen edges.
+The bar is made of pills, and each pill holds one or more modules. One blob moves between them: it rests on the app you are using, follows the cursor, and slingshots around the screen edges when the way is long.
 
 ## Move things around
 

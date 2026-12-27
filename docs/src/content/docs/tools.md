@@ -1,6 +1,6 @@
 ---
 title: Tools
-description: Search, launcher, telemetry, task manager, clipboard, emoji and Alt+Tab.
+description: Search, launcher, telemetry, task manager, clipboard, emoji, Alt+Tab and the logout screen.
 ---
 
 ## Search and launcher
@@ -44,3 +44,9 @@ Super+. opens the emoji, with the recent ones first. Enter pastes the one you pi
 Slosh has its own Alt+Tab, with live previews or large icons. KWin itself shows it, so it keeps working even when Slosh does not run.
 
 Turn it off under **Tools › Alt+Tab** to get the one you had before.
+
+## Leaving
+
+Press Ctrl+Alt+Del, or the power button in the launcher or quick settings. You can lock, sleep, log out, restart, open the PC's BIOS or shut down. Pick with the mouse or with the arrow keys and Enter, and go back with Esc.
+
+Apps can still ask about unsaved work. When Slosh does not run, Plasma's own screen opens instead.

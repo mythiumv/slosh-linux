@@ -105,7 +105,7 @@ Singleton {
             player: { name: "Miniplayer", icon: "emblem-music-symbolic", there: true, on: !Config.v.mediaHidden, note: Config.v.mediaHidden ? "Hidden" : Media.title || "No song", press: () => Config.set("mediaHidden", !Config.v.mediaHidden), more: () => { Ui.sheet = ""; Ui.openSettings("media"); } },
             screenshot: { name: "Screenshot", icon: "camera-photo-symbolic", there: true, note: "Pick an area", press: () => { Ui.sheet = ""; later.args = ["spectacle", "-r"]; later.start(); }, more: () => { Ui.sheet = ""; run(["spectacle", "--launchonly"]); } },
             lock: { name: "Lock", icon: "system-lock-screen-symbolic", there: true, note: "Lock the screen", press: () => { Ui.sheet = ""; run(["loginctl", "lock-session"]); }, more: () => {} },
-            session: { name: "Power", icon: "system-shutdown-symbolic", there: true, note: "Shut down, restart", press: () => { Ui.sheet = ""; run(["busctl", "--user", "call", "org.kde.LogoutPrompt", "/LogoutPrompt", "org.kde.LogoutPrompt", "promptAll"]); }, more: () => {} }
+            session: { name: "Power", icon: "system-shutdown-symbolic", there: true, note: "Shut down, restart", press: () => Ui.toggle("power", null, 0), more: () => {} }
         };
         for (const c of Config.v.custom) all["custom:" + c.name] = { name: c.name, icon: c.icon || "system-run-symbolic", there: true, note: "Your command", press: () => run(["sh", "-c", c.left || c.command]), more: () => { Ui.sheet = ""; Ui.openSettings("custom"); } };
         return all;

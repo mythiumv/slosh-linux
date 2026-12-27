@@ -1,7 +1,11 @@
 """The logout screen, and the helper Plasma asks for it. Nothing is really done. Only for a session of its own:
-tests/nested.sh 1 "python3 $PWD/tests/leave.py screen"    or helper
+tests/nested.sh 1 "python3 $PWD/tests/leave.py screen"    or helper, rough
 """
-import os
+import os, re, sys
+if sys.argv[1:] == ["rough"]:   # A wallpaper of Plasma's own kind: a folder with a picture for each size
+    C = os.environ["XDG_CONFIG_HOME"]; P = C + "/wall 100%/contents/images"; os.makedirs(P)
+    for n in ("640x360", "1920x1080"): os.system(f"ffmpeg -v error -f lavfi -i color=red:s={n} -frames:v 1 '{P}/{n}.png'")
+    open(C + "/plasma-org.kde.plasma.desktop-appletsrc", "w").write(f"[Containments][1][Wallpaper][org.kde.image][General]\nImage={C}/wall 100%/\n")
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "mouse.py")).read().split("pills=st()")[0])
 SHOT = os.environ.get("SHOTS")
 def look(): return json.loads(call("probe", "part", "power"))
@@ -9,9 +13,9 @@ def ran(): return json.loads(call("probe", "tiles"))["ran"]
 def show(): call("slosh", "power"); time.sleep(1.2)
 def row(name): l = look(); return f"{l['x'] + 200} {l['y'] + (l['rows'].index(name) + .45) * l['step']}"
 def go(name): mouse(f"m {row(name)} w 400 d 272 w 60 u 272 w 200")
+UP, DOWN, ENTER, ESC = 103, 108, 28, 1
 part = sys.argv[1] if len(sys.argv) > 1 else ""
-if part != "helper":
-    UP, DOWN, ENTER, ESC = 103, 108, 28, 1
+if part in ("", "screen"):
     mouse("m 1500 900 w 300"); show(); l = look(); names = l["rows"]
     ok("it opens on Continue", st()["sheet"] == "power" and l["index"] == 0 and names[0] == "Continue", l)
     ok("with everything on it", [n for n in names if n not in ("Sleep", "UEFI firmware settings")] == ["Continue", "Lock", "Log out", "Restart", "Shut down"], names)
@@ -35,7 +39,7 @@ if part != "helper":
 
 
 # The helper: a fake Slosh that answers or not, and a fake screen of Plasma's
-if part != "screen":
+if part in ("", "helper"):
     subprocess.run(["gcc", "-O2", "-o", S + "/leave", D + "/paste/leave.c", "-lsystemd"], check=True)
     os.mkdir(S + "/bin")
     def fake(path, text): open(path, "w").write("#!/bin/sh\n" + text); os.chmod(path, 0o755)
@@ -54,5 +58,27 @@ if part != "screen":
     r = helper("echo Function not found", "promptAll"); ok("or when it does not know the command", r[2] == ["started", "promptAll"], r)
     r = helper("sleep 9", "promptAll"); ok("also when Slosh hangs", r[2] == ["started", "promptAll"], r)
     said = [call("slosh", "power"), call("slosh", "power")]; ok("the real Slosh answers what the helper waits for", said == ["power", "closed"], said)
+if part == "rough":
+    import random
+    dice = random.Random(int(os.environ.get("SEED", 5))); show(); l = look(); ok("a wallpaper folder gives its largest picture", l["paper"][0].endswith("1920x1080.png") and l["paper"][1], l["paper"]); call("slosh", "close")
+    def mem(): return int(open(f"/proc/{q.pid}/statm").read().split()[1]) * 4 // 1024
+    def cpu():
+        t = lambda: sum(map(int, open(f"/proc/{q.pid}/stat").read().rsplit(")", 1)[1].split()[11:13]))
+        a = t(); time.sleep(3); return (t() - a) / 3      # Ticks are hundredths of a second
+    for _ in range(5): show(); call("slosh", "close"); time.sleep(.4)
+    before = mem()
+    wild = dict(speed=[.25, 1, 3], bounce=[0, 45, 90], blobInset=[0, 4, 20], blobThin=[0, 60], blobLead=[10, 300], corner=[0, 60], goo=[0, 6, 12], borderWidth=[0, 4], fontScale=[.7, 1.6], animations=[True, False], press=[0, 5], edge=["top", "bottom", "left"])
+    for i in range(130):        # Never Enter, and clicks only beside the list
+        k = dice.random()
+        if k < .45: call("slosh", dice.choice(["power", "power", "power", "quick", "launcher", "close", "emoji"]))
+        elif k < .75: mouse(" ".join(f"k {dice.choice([UP, DOWN, 15])} w {dice.randrange(30)}" for _ in range(dice.randrange(1, 9))))
+        elif k < .85: mouse(f"k {ESC}")
+        elif k < .93: mouse(f"m {dice.randrange(100, 500)} {dice.randrange(100, 760)} w 20")
+        else: key = dice.choice(list(wild)); call("slosh", "set", key, json.dumps(dice.choice(wild[key])))
+    ok("130 wild moves do not end it", q.poll() is None); ok("and nothing was locked, ended or shut down", not [r for r in ran() if re.search("Shutdown|lock-session|suspend", r)], ran())
+    call("slosh", "close"); call("probe", "raw", '{"values":{"edge":"bottom"}}'); mouse("m 1500 500 w 900"); show(); l = look(); ok("it still opens on Continue, and rests", st()["sheet"] == "power" and l["index"] == 0 and not l["moving"], l)
+    c = cpu(); ok("open and still, it costs nothing", c < 2, c); call("slosh", "close"); time.sleep(1); c = cpu(); ok("nor when closed", c < 2, c)
+    ok("and memory stays put", mem() - before < 40, (before, mem()))
+    log = open(S + "/mouse.txt").read(); ok("no complaints", not re.search(r"TypeError|ReferenceError|Unable to assign|Binding loop", log), log[-600:])
 q.terminate(); w.kill(); rat.kill()
 sys.exit(bool(failures))

@@ -349,6 +349,7 @@ add("system", "Notifications", [
     choice("noticeSide", "Side", "right", ["left", "right"])
 ]);
 add("system", "Sound", [
+    bool("levels", "Slosh's volume and brightness popup", false, "Instead of Plasma's, whose other small messages go away with it"),
     int("volumeStep", "Volume step", 5, 1, 20, "%"),
     int("volumeMax", "Highest volume", 100, 50, 400, "%", "Above 100 boosts, and can distort")
 ], [

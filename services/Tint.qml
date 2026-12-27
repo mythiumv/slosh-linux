@@ -27,6 +27,7 @@ Singleton {
         rescaleSize: 64
         source: root.source === "wallpaper" ? root.wallpaper : root.source === "album art" ? Media.art : ""
     }
+    Process { id: finder; stdout: StdioCollector { onStreamFinished: root.wallpaper = text ? "file://" + text.split("/").map(encodeURIComponent).join("/") : "" } }
     FileView {
         path: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/plasma-org.kde.plasma.desktop-appletsrc"
         watchChanges: true
@@ -36,7 +37,9 @@ Singleton {
             const found = /^Image=(.+)$/m.exec(text());
             if (!found) return;
             const p = found[1].trim();
-            root.wallpaper = p.startsWith("/") ? "file://" + p : p;
+            // Plasma's own wallpapers are folders with a picture for each size
+            finder.command = ["sh", "-c", 'p=$1; [ ! -d "$p" ] || { d=$p/contents/images; p=$d/$(ls "$d" | sort -n | tail -1); }; printf %s "$p"', "sh", p.startsWith("file://") ? decodeURIComponent(p.slice(7)) : p];
+            finder.running = true;
         }
     }
 }

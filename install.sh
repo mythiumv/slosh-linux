@@ -27,6 +27,7 @@ case ${1:-} in
     fi
     [ ! -f "$target/scripts/keys.py" ] || python3 -I "$target/scripts/keys.py" off >/dev/null || true
     [ ! -f "$target/scripts/switcher.py" ] || python3 -I "$target/scripts/switcher.py" off >/dev/null || true
+    [ ! -f "$target/scripts/levels.sh" ] || sh "$target/scripts/levels.sh" off "$config/slosh" || true
     rm -rf "$target" "$share/kwin/tabbox/slosh" "$share/slosh/bin"
     rm -f "$config/autostart/slosh.desktop" "$share/applications/slosh.desktop" "$share/applications/slosh-paste.desktop" "$share/icons/hicolor/scalable/apps/slosh.svg" "$share/dbus-1/services/org.kde.LogoutPrompt.service"
     reload_bus

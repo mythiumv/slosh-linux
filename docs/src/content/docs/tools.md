@@ -50,3 +50,9 @@ Turn it off under **Tools › Alt+Tab** to get the one you had before.
 Press Ctrl+Alt+Del, or the power button in the launcher or quick settings. You can lock, sleep, log out, restart, open the PC's BIOS or shut down. Pick with the mouse or with the arrow keys and Enter, and go back with Esc.
 
 Apps can still ask about unsaved work. When Slosh does not run, Plasma's own screen opens instead.
+
+## Volume and brightness popup
+
+Slosh can show volume, microphone and brightness changes itself, as a drop with the blob as the level. It is off at first. Turn on **Slosh's volume and brightness popup** under **Bar › Tray & alerts**.
+
+Plasma then hides its own popup, and with it a few other small messages, such as the one for a changed keyboard layout. Turning Slosh's off brings them back.

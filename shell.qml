@@ -47,6 +47,7 @@ ShellRoot {
     readonly property bool lab: Lab.there
     readonly property bool clips: Clips.there
     readonly property string look: Look.written
+    LazyLoader { id: levelLoader; active: Levels.on; LevelPanel {} }
 
     // qs -c slosh ipc call slosh launcher
     IpcHandler {
@@ -81,6 +82,6 @@ ShellRoot {
     // Only for tests/stress.py
     LazyLoader {
         active: Quickshell.env("SLOSH_TEST") === "1"
-        component: Component { Probe { bars: everyBar; settings: settingsLoader; quick: quickPanel; menu: menuPanel; parts: ({ settings: settingsLoader, clipboard: clipboardPanel, emoji: emojiPanel, power: powerPanel, tasks: tasksLoader }) } }
+        component: Component { Probe { bars: everyBar; settings: settingsLoader; quick: quickPanel; menu: menuPanel; parts: ({ settings: settingsLoader, clipboard: clipboardPanel, emoji: emojiPanel, power: powerPanel, level: levelLoader, tasks: tasksLoader }) } }
     }
 }

@@ -34,7 +34,7 @@ PanelWindow {
         command: ["sh", "-c", "for m in CanSuspend CanRebootToFirmwareSetup; do busctl call org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager $m || echo; done"]
         stdout: StdioCollector { onStreamFinished: { const can = text.split("\n").map(l => l.includes("yes")); root.sleeps = can[0]; root.firmware = can[1]; } }
     }
-    function look() { return { rows: rows.map(r => r.name), index: index, going: going?.name ?? "", swell: swell.value, x: list.x, y: list.y + (heading.height + 34) * list.scale, step: (tall + gap) * list.scale }; }
+    function look() { return { rows: rows.map(r => r.name), index: index, going: going?.name ?? "", swell: swell.value, moving: moving, paper: [String(paper.source), paper.status === Image.Ready], x: list.x, y: list.y + (heading.height + 34) * list.scale, step: (tall + gap) * list.scale }; }
     readonly property real tall: 74
     readonly property real gap: 10
     readonly property real wide: 470

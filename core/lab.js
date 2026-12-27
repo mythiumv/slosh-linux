@@ -128,6 +128,10 @@ function toneBands(p) {
 function eqBands(p) { return p.freqs.map((f, i) => ({ label: "bq_peaking", freq: f, q: p.q, gain: p.gains[i] })); }
 function response(f, freqs, values, q) { return values.reduce((sum, g, i) => g ? sum + band(f, freqs[i], q, g) : sum, 0); }
 
+// A band's Q in the words of the LADSPA equalizers. shortcut: exact at 48 kHz, elsewhere the top band is a bit narrower or wider
+function octaves(b) { const w = 2 * Math.PI * b.freq / 48000; return 2 / Math.LN2 * Math.sin(w) / w * Math.asinh(1 / (2 * b.q)); }
+function slope(b) { const a = Math.pow(10, b.gain / 40); return 1 / (1 + (1 / (b.q * b.q) - 2) / (a + 1 / a)); }
+
 // The sliders. What a percent means is written down here and nowhere else:
 //   100% is 10 dB, 150% is 13 dB, 400% is 24 dB, and below 0 the same downwards.
 function curve(percent) { return Math.sign(percent) * Math.pow(Math.abs(percent) / 100, 0.63); }
@@ -177,19 +181,37 @@ function outGraph(p) {
     };
     const stereo = (name, label, control, plugin, ins, outs) => { add(name, label, control, plugin); tie(l, name + ":" + ins[0]); tie(r, name + ":" + ins[1]); l = name + ":" + outs[0]; r = name + ":" + outs[1]; };
     const start = pair("copy");
-    pair("linear", { Mult: gain(p.level) });
+    const sum = (more, by) => { const n = pair("mixer", { "Gain 1": 1, "Gain 2": by ?? 1 }, null, "In 1"); tie(more[0], n + "l:In 2"); tie(more[1], n + "r:In 2"); };
+    // Times something else that both sides share, or that each has of its own
+    const times = (...by) => { const n = pair("mult", null, null, "In 1"); by.forEach((b, i) => { tie(b[0], n + "l:In " + (i + 2)); tie(b[1], n + "r:In " + (i + 2)); }); };
+    // A value that slides to its new place, as a jump is heard as a click. At `rest` it is exact.
+    const glide = (name, value, rest) => {
+        add(name, "linear", { Mult: 0, Add: value - rest }); add(name + "slow", "bq_lowpass", { Freq: 25, Q: 0.5 }); add(name + "now", "linear", { Mult: 1, Add: rest });
+        tie(start + "l:Out", name + ":In"); tie(name + ":Out", name + "slow:In"); tie(name + "slow:Out", name + "now:In");
+        return [name + "now:Out", name + "now:Out"];
+    };
+    // A soft ceiling, x / (1 + drive * x^n)^(1/n) for n = 2 or 4. With no drive it is x itself.
+    const bend = (n, ...drive) => {
+        const x = [l, r];
+        times(...Array(n - 1).fill(x), ...drive); pair("linear", { Mult: 1, Add: 1 });
+        for (let i = n; i > 1; i /= 2) pair("sqrt");
+        pair("recip"); times(x);
+    };
     for (const b of p.head) pair(b.label, { Freq: b.freq, Q: b.q, Gain: b.gain });
-    for (const b of eqBands(p).concat(toneBands(p))) pair(b.label, { Freq: b.freq, Q: b.q, Gain: b.gain });
-    if (p.distortion > 0 || p.stay?.distortion) {
-        // Pushed harder and harder into a valve, then into a wall
-        const x = p.distortion / 100, push = 26 * Math.pow(x, 0.6);
-        pair("linear", { Mult: gain(push) });
-        pair("valve", { "Distortion level": Math.min(1, 0.15 * Math.min(1, x * 20) + x * 0.5), "Distortion character": 0.3 }, "valve_1209", "Input", "Output");
-        pair("dcblock", null, null, "In 1", "Out 1");
-        pair("clamp", { Min: -0.7, Max: 0.7 });
-        // Music at its usual level comes out about as loud as it went in
-        pair("linear", { Mult: 0.2 / (0.7 * Math.tanh(0.2 * gain(push) / 0.7)) * Math.tanh(0.2 / 0.7) * 0.7 / 0.2 });
-    }
+    // Not PipeWire's own bands: those forget the sound so far whenever they change, which pops
+    for (const b of eqBands(p)) pair("singlePara", { "Gain (dB)": b.gain, "Frequency (Hz)": b.freq, "Bandwidth (octaves)": octaves(b) }, "single_para_1203", "Input", "Output");
+    const [bass, vocals, treble, bassBoost] = toneBands(p), shelf = (side, b) => ({ [side + "-shelving gain (dB)"]: b.gain, [side + "-shelving frequency (Hz)"]: b.freq, [side + "-shelving slope"]: slope(b) });
+    pair("triplePara", Object.assign(shelf("Low", bass), shelf("High", treble), { "Band 1 gain (dB)": vocals.gain, "Band 1 frequency (Hz)": vocals.freq, "Band 1 bandwidth (octaves)": octaves(vocals) }), "triple_para_1204", "Input", "Output");
+    pair("triplePara", shelf("Low", bassBoost), "triple_para_1204", "Input", "Output");
+    // Distortion bends what is above the loudness of the moment, so quiet and loud music get the same, as loud as they were
+    // PipeWire holds controls within 10, so what gets bigger goes in twice.
+    const drive = Math.pow(10, Math.min(4, 2.6 * Math.pow(p.distortion / 100, 0.6))) - 1, clean = [l, r];
+    times(clean); add("power", "mixer", { "Gain 1": 0.005, "Gain 2": 0.005 }); tie(l, "power:In 1"); tie(r, "power:In 2");
+    add("powerslow", "bq_lowpass", { Freq: 25, Q: 0.5 }); add("powerleast", "clamp", { Min: 1e-8, Max: 100 }); add("quieter", "recip");
+    tie("power:Out", "powerslow:In"); tie("powerslow:Out", "powerleast:In"); tie("powerleast:Out", "quieter:In");
+    [l, r] = clean;
+    const dirt = glide("dirt", Math.sqrt(drive) / 10, 0), again = glide("again", Math.pow(1 + drive, 0.25), 1);
+    bend(2, ["quieter:Out", "quieter:Out"], dirt, dirt); times(again, again);
     if (p.pitch || p.stay?.pitch) {
         const cents = Math.round(p.pitch * 100), octaves = Math.trunc(cents / 1200), rest = cents - octaves * 1200, semitones = Math.trunc(rest / 100);
         stereo("pitch", "rubberband-live-pitchshifter-stereo", { Octaves: octaves, Semitones: semitones, Cents: rest - semitones * 100, "Formant Preserving": 0, "Wet-Dry Mix": 0 }, "ladspa-rubberband", ["Input L", "Input R"], ["Output L", "Output R"]);
@@ -213,16 +235,25 @@ function outGraph(p) {
             const n = pair("mult", null, null, "In 1"); tie("orbitl:Out", n + "l:In 2"); tie("orbitr:Out", n + "r:In 2");
         }
     }
-    if (p.reverb > 0 || p.stay?.reverb) {
-        const a = l, b = r, x = curve(p.reverb), room = p.room / 100, damp = p.damping / 100;
-        add("hallin", "mixer", { "Gain 1": 0.5, "Gain 2": 0.5 }); tie(a, "hallin:In 1"); tie(b, "hallin:In 2");
-        add("hall", "gverb", { "Roomsize (m)": 5 + 145 * room * room, "Reverb time (s)": 0.4 * Math.pow(15, room), Damping: damp, "Input bandwidth": 1 - damp / 2, "Dry signal level (dB)": -70, "Early reflection level (dB)": -12, "Tail level (dB)": -8 }, "gverb_1216");
-        tie("hallin:Out", "hall:Input");
-        const n = pair("mixer", { "Gain 1": 1 / (1 + 0.6 * x), "Gain 2": 2.4 * x }, null, "In 1"); tie("hall:Left output", n + "l:In 2"); tie("hall:Right output", n + "r:In 2");
-    }
-    pair("linear", { Mult: p.boost });
+    const a = l, b = r, x = curve(p.reverb), room = p.room / 100, damp = p.damping / 100;
+    add("hallin", "mixer", { "Gain 1": 0.5, "Gain 2": 0.5 }); tie(a, "hallin:In 1"); tie(b, "hallin:In 2");
+    add("hall", "gverb", { "Roomsize (m)": p.size, "Reverb time (s)": 0.4 * Math.pow(15, room), Damping: damp, "Input bandwidth": 1 - damp / 2, "Dry signal level (dB)": -70, "Early reflection level (dB)": -12, "Tail level (dB)": -8 }, "gverb_1216");
+    tie("hallin:Out", "hall:Input");
+    times(glide("dry", 1 / (1 + 0.6 * x), 1)); const dry = [l, r];
+    l = "hall:Left output"; r = "hall:Right output"; times(glide("wet", 2.4 * x, 0)); sum(dry);
+    // What goes over full scale is bent, as the limiter alone would only turn it all down again.
+    // The lows are bent on their own first, so that they push the rest away less.
+    times(glide("loud", p.loud, 1));
+    const all = [l, r], over = g => g > 1 ? 1 - Math.pow(g, -2) : 0;
+    pair("bq_lowpass", { Freq: 150, Q: 0.5 }); const lows = [l, r];
+    [l, r] = all; sum(lows, -1); const rest = [l, r];
+    [l, r] = lows; bend(4, glide("floor", over(p.loud * p.lows) * 10, 0)); const bent = [l, r];
+    // What the bending added are overtones: small speakers can play those, and the lows are heard in them
+    sum(lows, -1); pair("bq_highpass", { Freq: 180, Q: 0.707 }); times(glide("tones", over(p.deep) * 8, 0)); sum(bent); sum(rest);
+    bend(4, glide("roof", over(p.loud * p.lows), 0));
     // The way around all of it, to compare. Switching takes no restart, so nothing drops out.
-    const n = pair("mixer", { "Gain 1": p.plain ? 0 : 1, "Gain 2": p.plain ? 1 : 0 }, null, "In 1"); tie(start + "l:Out", n + "l:In 2"); tie(start + "r:Out", n + "r:In 2");
+    times(glide("mine", p.plain ? 0 : 1, 1)); const mine = [l, r];
+    l = start + "l:Out"; r = start + "r:Out"; times(glide("plain", p.plain ? 1 : 0, 0)); sum(mine);
     // Boosts may be boosts: only what would go over the top is held back, 5 ms ahead
     stereo("limit", "fastLookaheadLimiter", { "Input gain (dB)": 0, "Limit (dB)": -0.1, "Release time (s)": 0.12 }, "fast_lookahead_limiter_1913", ["Input 1", "Input 2"], ["Output 1", "Output 2"]);
     return { nodes: nodes, links: links, inputs: [start + "l:In", start + "r:In"], outputs: [l, r] };
@@ -231,13 +262,14 @@ function outGraph(p) {
 function plan(v, spec, freqs, values, head, plain) {
     const at = key => held(spec[key], v), strength = curve(at("strength")), fx = outEffects[v.outFx] ?? { steps: [] };
     const p = {
-        freqs: v.eqOn ? freqs : [], gains: values.map(g => cap(g * strength)), q: v.eqWidth,
-        head: head?.bands ?? [], level: (head?.preamp ?? 0) + (v.eqOn ? v.eqLevel : 0),
+        freqs: freqs, gains: values.map(g => v.eqOn ? cap(g * strength) : 0), q: v.eqWidth,
+        head: head?.bands ?? [], loud: gain((head?.preamp ?? 0) + (v.eqOn ? v.eqLevel : 0)) * (v.boostOn ? v.boostAt / 100 : 1),
         bass: cap(decibels(at("bass")) * strength), vocals: cap(decibels(at("vocals")) * strength), treble: cap(decibels(at("treble")) * strength), bassBoost: decibels(at("bassBoost")),
         distortion: at("distortion"), pitch: Math.max(-36, Math.min(36, at("pitch") + (fx.pitch ?? 0))),
         reverb: at("reverb") + (fx.reverb ?? 0), room: at("reverb") > 0 ? v.room : fx.room ?? v.room, damping: at("reverb") > 0 ? v.damping : fx.damp ?? v.damping,
-        steps: fx.steps, boost: v.boostOn ? v.boostAt / 100 : 1, plain: plain
+        size: 5 + 145 * Math.pow((fx.room ?? 50) / 100, 2), steps: fx.steps, plain: plain
     };
+    p.deep = gain(bandsAt(60, toneBands(p))); p.lows = p.deep * gain(bandsAt(60, p.head.concat(eqBands(p))));
     p.active = v.eqOn || p.head.length > 0 || v.boostOn || v.outFx !== "none" || [p.bass, p.vocals, p.treble, p.bassBoost, p.distortion, p.pitch, p.reverb].some(x => x !== 0);
     return p;
 }

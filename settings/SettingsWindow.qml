@@ -74,7 +74,7 @@ FloatingWindow {
         }
     }
     function look() {
-        return { page: Ui.page, query: query, scroll: scroll.contentY, groups: groups.map((g, i) => { const c = cards.itemAt(i); return { id: g.id, title: c?.title, hidden: c?.hidden, height: c?.height,
+        return { page: Ui.page, query: query, scroll: scroll.contentY, blob: [marker.at, marker.size], groups: groups.map((g, i) => { const c = cards.itemAt(i); return { id: g.id, title: c?.title, hidden: c?.hidden, height: c?.height,
             rows: (c?.rows ?? []).map(s => { const r = c.row(s.key), p = r?.mapToItem(null, 0, 0); return { key: s.key, y: p?.y, dim: r?.idle }; }) }; }) };
     }
     function act(what, value) {
@@ -91,22 +91,30 @@ FloatingWindow {
         // Only the open category shows its pages, and pushes the ones below it down
         function under(i) { return i === category && Schema.categories[i][2].length > 1 ? Schema.categories[i][2].length * 34 + 6 : 0; }
         function placeOf(i) { let y = i * 40; for (let k = 0; k < i; k++) y += under(k); return y; }
+        // Where the blob is: on the row you point at, or else on the open page. A page of -1 is the category itself.
+        property var over: null
+        readonly property var spot: {
+            const pages = Schema.categories[category][2];
+            if (over && (over.page < 0 || over.category === category)) return over;
+            return { category: category, page: pages.length > 1 ? pages.indexOf(Ui.page) : -1 };
+        }
         width: 212; height: parent.height
         Txt { visible: !root.own; x: 24; y: 20; text: "Slosh"; size: 22; font.weight: Font.Bold }
         Field { id: find; x: 14; y: root.own ? 56 : 60; width: 184; hint: "Search settings"; live: true }
-        // The categories, and the blob resting on the open page
+        // The categories, and the blob
         Flickable {
             id: menu
             y: side.rows; width: parent.width; height: parent.height - y - 60
             contentHeight: side.placeOf(Schema.categories.length)
             clip: contentHeight > height
             boundsBehavior: Flickable.StopAtBounds
+            HoverHandler { onHoveredChanged: if (!hovered) side.over = null }
             Marker {
                 id: marker
-                readonly property var row: Schema.categories[side.category][2]
-                at: side.placeOf(side.category) + (row.length > 1 ? 40 + row.indexOf(Ui.page) * 34 : 0)
-                size: row.length > 1 ? 32 : 36
-                visible: !root.query
+                at: side.placeOf(side.spot.category) + (side.spot.page < 0 ? 0 : 40 + side.spot.page * 34)
+                size: side.spot.page < 0 ? 36 : 32
+                visible: !root.query || side.over !== null
+                color: Config.v.blobColor
                 x: 14; width: 184; radius: Math.min(height / 2, 18)
             }
             Repeater {
@@ -123,7 +131,7 @@ FloatingWindow {
                     Txt { x: 40; width: 120; anchors.verticalCenter: parent.verticalCenter; size: 13; font.weight: cat.here ? Font.DemiBold : Font.Normal; text: cat.modelData[0]; dim: !cat.here && !area.containsMouse }
                     Glyph { visible: cat.many; anchors.right: parent.right; anchors.rightMargin: 12; size: 12; opacity: 0.5; source: "go-next-symbolic"; rotation: cat.here ? 90 : 0; anchors.verticalCenter: parent.verticalCenter
                         Behavior on rotation { enabled: Config.v.animations; NumberAnimation { duration: 140 } } }
-                    MouseArea { id: area; anchors.fill: parent; hoverEnabled: true; onClicked: { find.input.text = ""; if (!cat.here) Ui.openSettings(cat.modelData[2][0]); } }
+                    MouseArea { id: area; anchors.fill: parent; hoverEnabled: true; onEntered: side.over = { category: cat.index, page: -1 }; onClicked: { side.over = null; find.input.text = ""; if (!cat.here) Ui.openSettings(cat.modelData[2][0]); } }
                     Repeater {
                         model: cat.many ? cat.modelData[2] : []
                         Item {
@@ -135,7 +143,7 @@ FloatingWindow {
                             visible: opacity > 0
                             Behavior on opacity { enabled: Config.v.animations; NumberAnimation { duration: cat.here ? 160 : 60 } }
                             Txt { x: 40; width: 140; anchors.verticalCenter: parent.verticalCenter; size: 13; text: Schema.name(entry.modelData); dim: (Ui.page !== entry.modelData || root.query !== "") && !spot.containsMouse }
-                            MouseArea { id: spot; anchors.fill: parent; enabled: cat.here; hoverEnabled: true; onClicked: { find.input.text = ""; Ui.openSettings(entry.modelData); } }
+                            MouseArea { id: spot; anchors.fill: parent; enabled: cat.here; hoverEnabled: true; onEntered: side.over = { category: cat.index, page: entry.index }; onClicked: { find.input.text = ""; Ui.openSettings(entry.modelData); } }
                         }
                     }
                 }

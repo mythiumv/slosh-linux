@@ -58,6 +58,11 @@ if PART in ("", "use"):
     # The list
     mouse(f"m {x + 80} {y + 102 + spot('layout')[0] - 40 + 6 + 2 * 34 + 18} w 80 d 272 w 40 u 272 w 900"); ok("a category opens its first page", look()["page"] == "layout", look()["page"])
     mouse(f"m {x + 80} {y + 102 + spot('apps')[0] + 16} w 80 d 272 w 40 u 272 w 700"); ok("and its pages are under it", look()["page"] == "apps", look()["page"])
+    # The blob: rests on the open page, goes where you point, and comes back
+    top = y + 102; rest = look()["blob"]; ok("the blob rests on the open page", rest == [*spot("apps")], rest)
+    mouse(f"m {x + 80} {top + spot('bar')[0] + 16} w 500"); ok("it goes to the page you point at", look()["blob"] == [*spot("bar")], look()["blob"]); shot("set-blob")
+    mouse(f"m {x + 80} {top + 18} w 500"); ok("and to a category", look()["blob"] == [0, 36], look()["blob"])
+    mouse(f"m {x + 600} {y + 400} w 500"); ok("and goes home when you leave", look()["blob"] == rest, look()["blob"])
     # Search
     act("find", "glow strength", .5); l = look(); shot("set-find"); ok("a result says where it is", [g["title"] for g in l["groups"]] == ["Appearance › Look › Pills"], l["groups"])
     act("follow", "look/Pills", .8); l = look(); ok("and leads there", l["page"] == "look" and l["query"] == "" and "glowOpacity" in rows(l), l)

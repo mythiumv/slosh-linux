@@ -29,7 +29,7 @@ drag(x + wide - 3, y + tall - 3, 80, 40); b = box(); ok("dragging a corner resiz
 drag(x + 2, y + 300, -60, 0); b = box(); ok("so does the left edge", abs(b[2] - wide - 60) < 20, (wide, b)); x, y, wide, tall, _ = b
 mouse(f"m {x+400} {y+24} w 60 d 272 w 20 u 272 w 60 d 272 w 20 u 272 w 700"); ok("double click maximizes", win()["big"], win()); shot("p-big")
 b = box(); click(b[0] + b[2] - 60, b[1] + 24); ok("the button restores it", not win()["big"] and box()[2] == wide, (win(), box(), wide))
-x, y, wide, tall, _ = box(); click(x + 60, y + 102 + 40 + 2 * 34 + 6 + 18); ok("clicks below still reach the page list", call("probe", "page") == "layout", call("probe", "page"))
+x, y, wide, tall, _ = box(); click(x + 60, y + 102 + 40 + 3 * 34 + 6 + 18); ok("clicks below still reach the page list", call("probe", "page") == "layout", call("probe", "page"))
 click(x + wide - 94, y + 24); ok("minimizes", box()[4], box())
 call("probe", "gesture", call("probe", "find", "Slosh settings"), "left"); time.sleep(.7); ok("and comes back from the bar", not box()[4], box())
 x, y, wide, tall, _ = box(); click(x + wide - 26, y + 24); ok("closes", win() is None, win())

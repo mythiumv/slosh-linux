@@ -4,7 +4,7 @@
 // Types: bool, int, real, color, text, choice, font
 
 const sections = [
-    ["look", "Look"], ["motion", "Blob & motion"],
+    ["look", "Look"], ["motion", "Blob & motion"], ["walls", "Wallpapers"],
     ["layout", "Layout"], ["bar", "Position & size"], ["apps", "Apps"], ["system", "Tray & alerts"], ["clock", "Clock & weather"], ["custom", "Custom modules"],
     ["lab", "Audio Lab"], ["media", "Now playing"],
     ["quick", "Quick settings"], ["stats", "Telemetry"], ["tasks", "Task manager"], ["clips", "Clipboard & emoji"], ["switcher", "Alt+Tab"],
@@ -13,7 +13,7 @@ const sections = [
 ];
 // Name, icon and pages. One with a single page is that page.
 const categories = [
-    ["Appearance", "color-picker-symbolic", ["look", "motion"]],
+    ["Appearance", "color-picker-symbolic", ["look", "motion", "walls"]],
     ["Bar", "window-symbolic", ["layout", "bar", "apps", "system", "clock", "custom"]],
     ["Sound", "audio-volume-high-symbolic", ["lab", "media"]],
     ["Tools", "tools-symbolic", ["quick", "stats", "tasks", "clips", "switcher"]],
@@ -66,6 +66,12 @@ add("look", "Pills", [
     int("glow", "Glow", 0, 0, 24, "px"),
     color("glowColor", "Glow color", "#ffffff"),
     real("glowOpacity", "Glow strength", 0.3, 0, 1)
+]);
+add("walls", "Saved wallpapers", [
+    text("wallDir", "Folder", "", "Empty is ~/Pictures/Wallpapers. Every wallpaper you use is kept there")
+]);
+add("walls", "fastfetch", [
+    bool("wallFetch", "Match fastfetch to the wallpaper", false, "Colors its text and cuts its logo out of the wallpaper. Off brings back what you had")
 ]);
 add("look", "Text and icons", [
     { key: "font", label: "Font", type: "font", def: "" },
@@ -390,6 +396,7 @@ add("keys", "Virtual desktops", [
 add("keys", "Other shortcuts", [
     bool("superClips", "Super+V for the clipboard", true),
     bool("superEmoji", "Super+. for emoji", true),
+    bool("superWalls", "Super+Shift+W for your wallpapers", true),
     bool("keyTasks", "Ctrl+Shift+Esc for the task manager", true)
 ]);
 
@@ -418,7 +425,7 @@ add("clips", "Emoji", [
 ]);
 const actionNames = ["nothing", "launcher", "settings", "telemetry", "quick settings", "play or pause", "next song", "previous song",
     "open player", "volume up", "volume down", "mute", "next desktop", "previous desktop", "overview",
-    "show desktop", "krunner", "search", "clipboard", "emoji", "lock screen", "task manager", "sound settings", "command"];
+    "show desktop", "krunner", "search", "clipboard", "emoji", "wallpapers", "lock screen", "task manager", "sound settings", "command"];
 
 // Default action of each place and gesture
 const actionPlaces = {
@@ -497,7 +504,7 @@ need("noticeQuiet noticeTime noticeMax noticeSide", "Turn on Show notifications 
 need("switcherStyle switcherNames switcherPeek switcherClose", "Turn on Slosh's Alt+Tab first", v => v.switcher);
 need("switcherSize", "Set Style to previews first", v => v.switcher && v.switcherStyle === "previews");
 need("switcherIcon", "Set Style to icons first", v => v.switcher && v.switcherStyle === "icons");
-need("superAlone superSearch superApps superDesktops superClips superEmoji keyTasks", "Turn on Super shortcuts first", v => v.superKeys);
+need("superAlone superSearch superApps superDesktops superClips superEmoji superWalls keyTasks", "Turn on Super shortcuts first", v => v.superKeys);
 need("pasteDelay pasteTerminals emojiStay", "Turn on Paste by itself first", v => v.autoPaste);
 need("clipsMax clipsImages", "Turn on Keep a history first", v => v.clipsOn);
 

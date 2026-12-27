@@ -72,7 +72,7 @@ Singleton {
         for (const k of own) delete values[k];
         return JSON.stringify({ slosh: 2, values: values }, null, 2) + "\n";
     }
-    readonly property var own: ["headphones", "boostOn", "boostAt"]     // Only make sense on this computer's devices
+    readonly property var own: ["headphones", "boostOn", "boostAt", "wallDir", "wallFetch"]     // Only make sense on this computer's devices
     function importText(text) {
         try {
             const data = parse(text);
@@ -85,7 +85,7 @@ Singleton {
             // Nor send sound to others
             for (const k of ["shareOn", "shareApps", "micFx"].concat(own)) delete values[k];
             replace(Object.assign(Schema.defaults(), values,
-                { custom: v.custom, actions: v.actions, monitorApp: v.monitorApp, shareOn: v.shareOn, shareApps: v.shareApps, micFx: v.micFx, headphones: v.headphones, boostOn: v.boostOn, boostAt: v.boostAt }));
+                { custom: v.custom, actions: v.actions, monitorApp: v.monitorApp, shareOn: v.shareOn, shareApps: v.shareApps, micFx: v.micFx, headphones: v.headphones, boostOn: v.boostOn, boostAt: v.boostAt, wallDir: v.wallDir, wallFetch: v.wallFetch }));
             problem = "";
             return true;
         } catch (e) {

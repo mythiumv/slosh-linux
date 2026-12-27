@@ -26,6 +26,7 @@ Calling the same one again closes it, except for the settings.
 | `quick` | Quick settings |
 | `clipboard` | The clipboard history |
 | `emoji` | Emoji |
+| `wallpapers` | Your saved wallpapers, side by side |
 | `telemetry` | Telemetry |
 | `tasks` | The task manager |
 | `power` | The screen to log out, restart or shut down |
@@ -34,7 +35,7 @@ Calling the same one again closes it, except for the settings.
 | `open firefox` | An app, by the name of its desktop file |
 | `close` | Nothing: closes everything Slosh has open |
 
-The pages are `look`, `motion`, `layout`, `bar`, `apps`, `system`, `clock`, `custom`, `lab`, `media`, `quick`, `stats`, `tasks`, `clips`, `switcher`, `keys`, `actions` and `profiles`.
+The pages are `look`, `motion`, `walls`, `layout`, `bar`, `apps`, `system`, `clock`, `custom`, `lab`, `media`, `quick`, `stats`, `tasks`, `clips`, `switcher`, `keys`, `actions` and `profiles`.
 
 ## Quick settings
 

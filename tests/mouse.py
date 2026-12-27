@@ -24,7 +24,7 @@ def ok(n,c,x=""):
     print("ok  " if c else "FAIL",n,"" if c else x,flush=True)
 Y=1080-30
 # Where the settings window's list has each page, and how tall it is there
-PAGES = [["look", "motion"], ["layout", "bar", "apps", "system", "clock", "custom"], ["lab", "media"], ["quick", "stats", "tasks", "clips", "switcher"], ["keys", "actions"], ["profiles"]]
+PAGES = [["look", "motion", "walls"], ["layout", "bar", "apps", "system", "clock", "custom"], ["lab", "media"], ["quick", "stats", "tasks", "clips", "switcher"], ["keys", "actions"], ["profiles"]]
 ORDER = sum(PAGES, [])
 def spot(page):
     i = next(i for i, c in enumerate(PAGES) if page in c); many = len(PAGES[i]) > 1

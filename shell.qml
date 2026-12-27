@@ -38,6 +38,7 @@ ShellRoot {
     ClipboardPanel { id: clipboardPanel }
     EmojiPanel { id: emojiPanel }
     PowerPanel { id: powerPanel }
+    WallPanel { id: wallPanel }
     // Starts these with the bar
     readonly property bool vibrance: Vibrance.ok
     readonly property string switcher: Switcher.state
@@ -47,6 +48,7 @@ ShellRoot {
     readonly property bool lab: Lab.there
     readonly property bool clips: Clips.there
     readonly property string look: Look.written
+    readonly property bool fetch: Walls.fetch
     LazyLoader { id: levelLoader; active: Levels.on; LevelPanel {} }
 
     // qs -c slosh ipc call slosh launcher
@@ -62,6 +64,7 @@ ShellRoot {
         function open(id: string): string { const app = DesktopEntries.byId(id); if (!app) return "No such app: " + id; Launch.open(app); return app.name; }
         function clipboard(): void { Ui.toggle("clipboard", null, 0); }
         function emoji(): void { Ui.toggle("emoji", null, 0); }
+        function wallpapers(): void { Ui.toggle("wallpapers", null, 0); }
         function power(): string { Ui.toggle("power", null, 0); return Ui.sheet || "closed"; }
         function tasks(): void { Actions.taskManager(); }
         function telemetry(): void { Ui.toggle("telemetry", null, 0); }
@@ -82,6 +85,6 @@ ShellRoot {
     // Only for tests/stress.py
     LazyLoader {
         active: Quickshell.env("SLOSH_TEST") === "1"
-        component: Component { Probe { bars: everyBar; settings: settingsLoader; quick: quickPanel; menu: menuPanel; parts: ({ settings: settingsLoader, clipboard: clipboardPanel, emoji: emojiPanel, power: powerPanel, level: levelLoader, tasks: tasksLoader }) } }
+        component: Component { Probe { bars: everyBar; settings: settingsLoader; quick: quickPanel; menu: menuPanel; parts: ({ settings: settingsLoader, clipboard: clipboardPanel, emoji: emojiPanel, power: powerPanel, walls: wallPanel, level: levelLoader, tasks: tasksLoader }) } }
     }
 }

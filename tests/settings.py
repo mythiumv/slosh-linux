@@ -56,7 +56,7 @@ if PART in ("", "use"):
     mouse(f"m {left + 105} {at} w 80 d 272 w 60 m {left + 60} {at} w 60 m {left - 20} {at} w 300"); zero = call("slosh", "get", "glow"); there = "glow" in rows()
     mouse(f"m {left + 60} {at} w 60 m {left + 150} {at} w 60 u 272 w 300"); ok("a drag through the default goes on", zero == "0" and there and int(call("slosh", "get", "glow")) > 12, (zero, there, call("slosh", "get", "glow")))
     # The list
-    mouse(f"m {x + 80} {y + 102 + spot('layout')[0] - 40 + 6 + 2 * 34 + 18} w 80 d 272 w 40 u 272 w 900"); ok("a category opens its first page", look()["page"] == "layout", look()["page"])
+    mouse(f"m {x + 80} {y + 102 + spot('layout')[0] - 40 + 6 + len(PAGES[0]) * 34 + 18} w 80 d 272 w 40 u 272 w 900"); ok("a category opens its first page", look()["page"] == "layout", look()["page"])
     mouse(f"m {x + 80} {y + 102 + spot('apps')[0] + 16} w 80 d 272 w 40 u 272 w 700"); ok("and its pages are under it", look()["page"] == "apps", look()["page"])
     # The blob: rests on the open page, goes where you point, and comes back
     top = y + 102; rest = look()["blob"]; ok("the blob rests on the open page", rest == [*spot("apps")], rest)

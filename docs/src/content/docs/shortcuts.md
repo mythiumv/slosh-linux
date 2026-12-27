@@ -12,6 +12,7 @@ description: Every key, click and scroll of Slosh, and how to change them.
 | Super+Shift+1 to 9 | Switch desktops |
 | Super+V | Clipboard history |
 | Super+. | Emoji |
+| Super+Shift+W | Your saved wallpapers |
 | Ctrl+Shift+Esc | Task manager |
 | Alt+Tab | Switch windows |
 | Ctrl+Alt+Del | Log out, restart or shut down |

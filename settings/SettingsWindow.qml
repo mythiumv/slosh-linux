@@ -37,7 +37,7 @@ FloatingWindow {
     }
     readonly property alias marker: marker
     readonly property string query: find.input.text.trim().toLowerCase()
-    readonly property var special: ({ layout: "LayoutPage", actions: "ActionsPage", custom: "CustomPage", lab: "LabPage", profiles: "ProfilesPage" })
+    readonly property var special: ({ layout: "LayoutPage", actions: "ActionsPage", custom: "CustomPage", lab: "LabPage", walls: "WallsPage", profiles: "ProfilesPage" })
     onQueryChanged: scroll.contentY = 0
     // What the open page shows, or what was found
     readonly property var found: query ? Schema.find(query) : []

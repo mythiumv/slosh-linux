@@ -1,6 +1,6 @@
 ---
 title: Tools
-description: Search, launcher, telemetry, task manager, clipboard, emoji, Alt+Tab and the logout screen.
+description: Search, launcher, telemetry, task manager, clipboard, emoji, wallpapers, Alt+Tab and the logout screen.
 ---
 
 ## Search and launcher
@@ -38,6 +38,24 @@ If an app misses the paste, raise **Wait before pasting** under **Tools › Clip
 ![Emoji popup](../../../../screenshots/emoji.png)
 
 Super+. opens the emoji, with the recent ones first. Enter pastes the one you picked.
+
+## Wallpapers
+
+**Appearance › Wallpapers** searches Wallhaven, Openverse, NASA and Bing's daily pictures. Click one to put it on your desktop. It is kept in `~/Pictures/Wallpapers`, or in the folder you choose. Your search words go to the site you picked, and Slosh asks it nothing until you open the page. From Wallhaven it only shows pictures marked as safe for work.
+
+Super+Shift+W shows the ones you have side by side. Scroll or use the arrow keys, and click or press Enter to put one on. Above them are accent colors from the wallpaper in the middle. The first one makes the accent follow the wallpaper, and the last one is for a color of your own.
+
+### Match fastfetch
+
+Turn on **Match fastfetch to the wallpaper** and Slosh colors fastfetch's text with each new wallpaper. Only grays written as `38;2;r;g;b` change, or the named colors of the keys and title when there are none. Turning it off puts them back, and keeps what else you changed in the file.
+
+It also cuts your distribution's logo out of the wallpaper, as `~/.config/fastfetch/slosh.png`. To show it in kitty:
+
+```bash
+fastfetch --logo ~/.config/fastfetch/slosh.png --logo-type kitty-direct --logo-width 32 --logo-height 14
+```
+
+The logo needs `ffmpeg` and `rsvg-convert`.
 
 ## Alt+Tab
 

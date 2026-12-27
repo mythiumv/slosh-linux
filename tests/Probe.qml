@@ -46,8 +46,8 @@ Scope {
         function task(name: string): string { const t = root.bar.targets.find(t => t.drags && t.width > 0 && (t.model?.display ?? "").includes(name)); return JSON.stringify(t ? { at: t.middle(), windows: t.windows, small: t.small, tucked: t.tucked, active: t.active, pids: t.pids(), others: t.others() } : null); }
         function desktops(): string { return JSON.stringify([Desktops.current, Desktops.count]); }
         // Each new part has a look() of its own, returning what its test needs, and may have act()
-        function part(name: string): string { const p = name === "bands" ? Bands : root.parts[name]; return JSON.stringify((p?.item ?? p)?.look() ?? null); }
-        function act(name: string, what: string, value: string): string { const p = root.parts[name] ?? ({ lab: Lab, clips: Clips, paste: Paste, procs: Procs, bands: Bands })[name]; return JSON.stringify((p?.item ?? p).act(what, value) ?? null); }
+        function part(name: string): string { const p = name === "bands" ? Bands : name === "wallpapers" ? Walls : root.parts[name]; return JSON.stringify((p?.item ?? p)?.look() ?? null); }
+        function act(name: string, what: string, value: string): string { const p = root.parts[name] ?? ({ lab: Lab, clips: Clips, paste: Paste, procs: Procs, bands: Bands, wallpapers: Walls })[name]; return JSON.stringify((p?.item ?? p).act(what, value) ?? null); }
         function idle(): string { return JSON.stringify(idle.isIdle); }
         function page(): string { return Ui.page; }
         function blob(): string { return JSON.stringify([root.bar.blobFrom, root.bar.blobTo]); }

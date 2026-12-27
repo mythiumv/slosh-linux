@@ -3,6 +3,8 @@
 // They are WirePlumber "smart filters": it puts them between apps and whatever
 // device is in use, so the default output and microphone never change.
 //   eq   apps -> slosh_eq -> the output, with everything the page does to what you hear
+//   app  an app with a sound of its own -> slosh_app_NAME -> the output, past slosh_eq. Not a smart one:
+//        services/Audio.qml sends the app there, and services/Lab.qml says which output comes after it
 //   mic  the microphone -> slosh_fx -> slosh_mix -> apps that listen
 //   share  the apps you pick -> slosh_share -> slosh_mix (linked by scripts/share.py)
 
@@ -300,6 +302,15 @@ function outConfig(graph, nick) {
     return config([chain("Slosh equalizer", graph,
         { "node.name": "slosh_eq", "node.nick": nick, "media.class": "Audio/Sink", "filter.smart": true, "filter.smart.name": "slosh-eq" },
         { "node.name": "slosh_eq_out", "node.nick": nick, "node.passive": true, "node.force-quantum": 1024 })]);
+}
+// For one app. The stamp in its name tells a new filter from the one it takes over from.
+function appNode(key) { return "slosh_app_" + String(key).replace(/[^A-Za-z0-9]/g, c => "_" + c.charCodeAt(0).toString(16)).slice(0, 80) + "."; }
+function appConfig(graph, nick, key, name, output) {
+    const node = appNode(key) + nick.replace(/\D/g, ""), title = "Slosh: " + name;
+    return config([chain(title, graph,
+        { "node.name": node, "node.nick": nick, "media.class": "Audio/Sink", "priority.session": 0 },
+        // Waits for its output rather than playing on another one
+        { "node.name": node + "_out", "node.nick": nick, "node.passive": true, "node.force-quantum": 1024, "node.dont-fallback": true, "node.linger": true, "target.object": output })]);
 }
 
 // Headphone profiles, as AutoEQ writes them. Returns { preamp, bands } or null.

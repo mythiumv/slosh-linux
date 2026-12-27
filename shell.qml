@@ -70,6 +70,7 @@ ShellRoot {
         function set(key: string, value: string): string {
             try { Config.set(key, JSON.parse(value)); } catch (e) { return "Not JSON: " + value; }
             Config.flush();
+            Devices.flush();
             return key + " = " + JSON.stringify(Config.v[key]);
         }
         function get(key: string): string { return JSON.stringify(Config.v[key]) ?? "no such setting"; }

@@ -1,5 +1,5 @@
 """Audio Lab on a sound server of its own, where nothing can be heard. Only through nested.sh:
-tests/nested.sh 1 "python3 $PWD/tests/lab.py eq|tone|presets|boost|most|pitch|distort|beside|moods|phones|apps|viz|slider|voice|own|share|page|bands|steady"
+tests/nested.sh 1 "python3 $PWD/tests/lab.py eq|tone|presets|boost|most|pitch|distort|beside|moods|phones|apps|each|viz|slider|voice|own|share|page|bands|steady"
 """
 import array, json, math, os, random, re, signal, struct, subprocess, sys, time, wave
 HERE = os.path.dirname(os.path.abspath(__file__)); R = os.environ["XDG_RUNTIME_DIR"]
@@ -231,6 +231,57 @@ if PART == "apps":
     x, y = s[0] + s[2] / 2 - 21, s[1] - s[3] / 2 + 48 + 48 + 21; mouse(f"m {x} {y} w 80 d 272 w 40 u 272 w 1000"); shot("lab-quick-pick"); t = json.loads(call("probe", "tiles")); u = t["spots"]["volume"]; ok("an app's button shows the outputs", near(u[3], s[3] + 3 * 32 + 6, 2), u)
     top = u[1] - u[3] / 2 + 48 + 48 + 48; mouse(f"m {u[0]} {top + 16} w 80 d 272 w 40 u 272 w 1500"); ok("and Default puts it back", to("song") == ["slosh_eq"] and act("")["routes"] == {}, (graph(), act("")["routes"])); song.kill(); game.kill()
 
+if PART == "each":      # A sound of its own for an app
+    tones("song", [62, 1000], 2000); tones("game", [100, 12000], 2000); song = play("song"); game = play("game"); time.sleep(.6)
+    T = [62, 100, 1000, 12000]; hear = lambda at="real_a": (lambda x: {hz: size(x, hz) for hz in T})(record(at, settle=.3)[0]); plain = hear(); up = lambda h: {hz: round(20 * math.log10(max(h[hz], 1e-7) / plain[hz]), 1) for hz in T}
+    to = lambda a: sorted({re.sub(r"\.\d+", "", l[1]) for l in graph() if l[0] == a}); out = lambda a="song": sorted({l[1] for l in graph() if re.fullmatch(r"slosh_app_%s\.\d+_out" % a, l[0])})
+    def until(done, seconds=6):
+        end = time.time() + seconds
+        while not done() and time.time() < end: time.sleep(.1)
+        time.sleep(.3); return done()
+    own = lambda key, k, v: act("ownSet", f"{key} {k} {json.dumps(v)}")
+    act("own", "song 1"); ok("an app gets a filter of its own, and the other app none", until(lambda: to("song") == ["slosh_app_song"] and out() == ["real_a"]) and to("game") == ["real_a"], graph())
+    h = up(hear()); ok("which changes nothing yet", all(abs(x) < .3 for x in h.values()), h)
+    kids = children(); own("song", "bass", 100); time.sleep(.6); h = up(hear()); ok("its bass is only its own", h[62] > 7 and all(abs(h[k]) < .8 for k in (100, 1000, 12000)), h); ok("and goes in live", children() == kids)
+    put("eqOn", True, 0); put("treble", 100, 2.5); h = up(hear()); ok("the sound for everything leaves it alone", to("game") == ["slosh_eq"] and h[12000] > 7 and abs(h[1000]) < .8 and h[62] > 7, (h, graph()))
+    ok("neither shows in the other", call("slosh", "get", "bass") == "0" and act("")["sounds"]["song"]["values"] == {"bass": 100}, act("")["sounds"])
+    put("boostOn", True, 0); put("boostAt", 200, .8); h = up(hear()); ok("Sound Boost is for all", abs(h[1000] - 6) < 1 and h[12000] > 12, h); put("boostOn", False, .3)
+    act("phones", "zeta two"); time.sleep(.5); act("phone", "0"); time.sleep(2.5); h = up(hear()); ok("and so is the headphone profile", abs(h[1000] + 3) < .9, h); put("headphones", "", 2.5)
+    kids = children(); own("song", "outFx", "radio"); ok("a mood swaps its filter", until(lambda: not set(kids) <= set(children()) and len(children()) == 2 and to("song") == ["slosh_app_song"]), (children(), graph())); h = up(hear()); ok("  and is heard", h[62] < -10 and h[1000] > -4, h); own("song", "outFx", "none"); time.sleep(2)
+    a = act("saveLab", "Mine"); act("ownUse", "song Mine"); time.sleep(.4); v = act("")["sounds"]["song"]["values"]; ok("your saved sounds work for an app too", v == {"eqOn": True, "treble": 100}, v); act("ownUse", "song"); ok("and neutral is neutral", act("")["sounds"]["song"]["values"] == {}); act("forgetLab", "Mine")
+    # Outputs
+    default = lambda n: sh("wpctl", "set-default", str(node(n))); default("real_b"); ok("it goes along with the default output", until(lambda: out() == ["real_b"]), graph()); default("real_a"); until(lambda: out() == ["real_a"])
+    act("route", "song real_b"); ok("an app with an output of its own keeps its sound there", until(lambda: out() == ["real_b"]) and to("song") == ["slosh_app_song"], graph()); act("route", "song"); ok("and comes back", until(lambda: out() == ["real_a"]) and to("song") == ["slosh_app_song"], graph())
+    second = play("song"); ok("another stream of it joins", until(lambda: sum(l[0] == "song" for l in graph()) and "real_a" not in to("song") and "slosh_eq" not in to("song")), graph()); second.kill()
+    song.kill(); song.wait(); time.sleep(.6); own("song", "bass", 50); song = play("song"); ok("remembered when the app comes back", until(lambda: to("song") == ["slosh_app_song"]), graph())
+    ok("and written down", until(lambda: json.load(open(env["SLOSH_CONFIG"] + "/devices.json"))["sounds"]["song"]["values"] == {"bass": 50}))
+    act("own", "song 0"); ok("off, it is part of everything again", until(lambda: to("song") == ["slosh_eq"] and len(children()) == 1), (graph(), children())); ok("  but kept", act("")["sounds"]["song"]["values"] == {"bass": 50})
+    act("own", "song 1"); act("own", "game 1"); ok("two at once", until(lambda: to("song") == ["slosh_app_song"] and to("game") == ["slosh_app_game"]), graph())
+    [sh("pw-cli", "destroy", str(node(n))) for n in ("real_a", "real_b")]; time.sleep(1.2); d = act("")["sink"]; ok("without any device, a filter does not pass for one", d == "", d); device("real_a", "Audio/Sink", 1000); device("real_b", "Audio/Sink", 900); ok("and all is back with it", until(lambda: out() == ["real_a"] == out("game") and to("song") == ["slosh_app_song"]), graph())
+    act("ownForget", "song"); act("ownForget", "game"); put("treble", 0, 0); put("eqOn", False, 0); ok("forgotten, nothing is left", until(lambda: not children() and to("song") == ["real_a"] == to("game"), 9) and act("")["sounds"] == {}, (children(), graph())); song.kill(); game.kill()
+if PART == "each2":     # Without pausing the player, and with the pointer
+    tones("song", [440], 5000, 200); music = ["pw-play", "-P", "{ node.name=song application.name=song application.process.binary=song }", R + "/song.wav"]
+    song = subprocess.Popen([sys.executable, "-c", f"import subprocess, sys; sys.argv = ['song.py', 'alpha:Song:Playing']; subprocess.Popen({music}); exec(open({HERE + '/song.py'!r}).read())"], stdin=subprocess.PIPE, stdout=open(R + "/calls", "w")); time.sleep(1.5)
+    paused = lambda: open(R + "/calls").read().split("\n")[:-1]; mine = lambda: any(l[0] == "song" and l[1].startswith("slosh_app_song.") for l in graph())
+    def during(do, seconds):
+        """The longest silence in ms of all that is heard meanwhile"""
+        f = R + "/long.raw"; p = bg("pw-record", "--raw", "--format", "f32", "--rate", "48000", "--channels", "2", "-P", "{ node.name=recorder node.autoconnect=false }", f); time.sleep(.4)
+        [sh("pw-link", f"real_a:monitor_{c}", f"recorder:input_{c}") for c in ("FL", "FR")]; time.sleep(.3); do(); time.sleep(seconds); p.send_signal(signal.SIGINT); p.wait()
+        d = array.array("f", open(f, "rb").read()[:os.path.getsize(f) // 8 * 8])[::2]; at = next(i for i, x in enumerate(d) if abs(x) > .01); most = run = 0
+        for x in d[at:]: run = run + 1 if abs(x) < 1e-3 else 0; most = max(most, run)
+        return round(most / 48, 1)
+    for what, do, wait, there in (("its own sound on", lambda: act("own", "song 1"), 2.5, True), ("reverb", lambda: act("ownSet", "song reverb 40"), 1, True), ("a mood", lambda: act("ownSet", 'song outFx "radio"'), 2.5, True), ("pitch", lambda: act("ownSet", "song pitch 3"), 2.5, True), ("off", lambda: act("own", "song 0"), 2.5, False)):
+        was = len(paused()); gap = during(do, wait); ok(f"{what}: no pause, {gap} ms of silence", paused()[was:] == [] and gap < 120 and mine() == there, (paused()[was:], gap, graph()))
+    act("own", "song 1"); time.sleep(2); was = len(paused()); os.kill(int(next(l for l in children() if "slosh-app" in l).split()[0]), signal.SIGKILL); time.sleep(3); ok("a filter that dies comes back", mine(), (children(), graph()))
+    was = len(paused()); gap = during(q.terminate, 1.5); nothing_left("quitting Slosh ends it"); ok(f"without a pause, {gap} ms of silence", paused()[was:] == [] and gap < 120 and ("song", "real_a") in graph(), (paused()[was:], gap, graph()))
+    q = subprocess.Popen(["qs", "-p", D], env=env, stdout=open(S + "/mouse.txt", "w"), stderr=subprocess.STDOUT); time.sleep(5); ok("started again, it has its sound", mine(), graph())
+    call("slosh", "page", "lab"); act("tab", "each"); act("pick", "song"); time.sleep(1.5); shot("lab-each"); was = act("")["sounds"]["song"]["values"]
+    def press(x, y): mouse(f"m {x} {y} w 80 d 272 w 40 u 272 w 500")
+    press(1263, 804); r = act(""); ok("a preset goes to the app only", r["sounds"]["song"]["values"] == {**was, "eqGains": "5,4,2,0,-1,-1,1,3,4,5"} and r["preset"] == "Flat", (r["sounds"], r["preset"]))
+    press(1382, 441); ok("the switch turns it off", act("")["sounds"]["song"]["on"] is False, act("")["sounds"]); press(1382, 441); ok("and on", act("")["sounds"]["song"]["on"] is True); press(1328, 441); ok("the bin forgets it", act("")["sounds"] == {}, act("")["sounds"]); time.sleep(1); shot("lab-each-off")
+    press(1382, 441); ok("the switch makes a new one", act("")["sounds"] == {"song": {"name": "Song", "values": {}, "on": True}}, act("")["sounds"]); act("ownForget", "song"); time.sleep(1)
+    song.kill(); [os.kill(int(l.split()[0]), signal.SIGKILL) for l in sh("ps", "-eo", "pid,args").splitlines() if "pw-play" in l and R in l]
+
 if PART == "viz":
     V = lambda: json.loads(call("probe", "part", "bands")); mine = lambda: [int(l.split()[0]) for l in sh("ps", "-eo", "pid,args").splitlines() if B + "/slosh-bands" in l and "ps -eo" not in l]
     def used(pid): f = open(f"/proc/{pid}/stat").read().rsplit(")", 1)[1].split(); return int(f[11]) + int(f[12])
@@ -254,7 +305,8 @@ if PART == "viz":
 if PART == "looks":     # Only pictures, of every tab
     tones("song", [62, 440, 3000], 3000); song = play("song"); put("eqOn", True, 0); act("use", "Punchy bass"); put("vocals", 60, 0); act("sliderBoost", "bass"); put("bass", 230, 0); put("reverb", 25, 0); put("outFx", "concert hall", 0); act("saveLab", "Big room"); act("phones", "zeta"); time.sleep(.8); act("phone", "0"); act("boost", "1"); act("volume", "1.6")
     call("slosh", "page", "lab"); time.sleep(3)
-    for t in ("sound", "headphones", "apps", "mic"): act("tab", t); time.sleep(.8); shot("tab-" + t)
+    act("own", "song 1"); act("pick", "song"); act("ownSet", "song bass 60")
+    for t in ("sound", "headphones", "apps", "each", "mic"): act("tab", t); time.sleep(.8); shot("tab-" + t)
     act("tab", "sound"); time.sleep(.3)
     for i, y in enumerate((480, 900, 2000)): call("probe", "act", "settings", "scroll", str(y)); time.sleep(.5); shot(f"tab-sound-{i + 1}")
     song.kill()

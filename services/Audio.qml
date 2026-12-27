@@ -6,7 +6,8 @@ import qs.core
 
 Singleton {
     id: root
-    readonly property var sink: Pipewire.defaultAudioSink
+    // With no device left, a filter would be all there is
+    readonly property var sink: Pipewire.defaultAudioSink?.name.startsWith("slosh_") ? null : Pipewire.defaultAudioSink
     readonly property bool ready: sink?.ready && sink.audio ? true : false
     readonly property real device: ready ? sink.audio.volume : 0
     // Above 100% with Sound Boost, Audio Lab makes it louder in front of its limiter and the device stays at 100%
@@ -77,7 +78,7 @@ Singleton {
     PwObjectTracker { objects: [Pipewire.defaultAudioSink, Pipewire.defaultAudioSource] }
 
     // Apps that play something. What they are is only known while someone wants to.
-    readonly property bool watching: Ui.sheet === "quick" && Config.v.quickMixer || Ui.settings && Ui.page === "lab" || Config.v.shareOn || Object.keys(Devices.apps).length > 0
+    readonly property bool watching: Ui.sheet === "quick" && Config.v.quickMixer || Ui.settings && Ui.page === "lab" || Config.v.shareOn || Object.keys(Devices.apps).length > 0 || Lab.owning
     readonly property var streams: watching ? Pipewire.nodes.values.filter(n => n.isStream && !n.name.startsWith("slosh_")) : []
     PwObjectTracker { objects: root.streams }
     // One entry for each app, as a browser has a stream for every tab
@@ -106,23 +107,29 @@ Singleton {
     }
     // An output of its own for an app, by the device's name, or "" for the default one.
     // PipeWire falls back to the default while the device is gone, and returns by itself.
-    function route(app, name) { Devices.setApp(app.key, name); for (const n of app.nodes) send(n.id, name); }
+    function route(app, name) { Devices.setApp(app.key, name); place(); }
+    // With a sound of its own it goes to its filter, which then plays on that output
+    function goal(key) { return Lab.places[key] || Devices.apps[key] || ""; }
+    readonly property string places: JSON.stringify(Lab.places)
+    onPlacesChanged: place()
     function send(id, name) {
         sent[id] = name;
         Quickshell.execDetached(name ? ["pw-metadata", "-n", "default", String(id), "target.object", name, "Spa:String"] : ["pw-metadata", "-n", "default", "-d", String(id), "target.object"]);
     }
     property var sent: ({})         // By the stream's id, as apps open new ones all the time
-    onAppsChanged: {
+    onAppsChanged: place()
+    function place() {
         const live = {};
         for (const a of apps) for (const n of a.nodes) {
-            const name = Devices.apps[a.key];
-            if (name && sent[n.id] !== name) send(n.id, name);
+            const name = goal(a.key);
+            if ((sent[n.id] ?? "") !== name) send(n.id, name);
             live[n.id] = sent[n.id];
         }
         sent = live;
     }
     function outputName(name) { const s = sinks.find(s => s.name === name); return s ? title(s) : name; }
-    function routeNote(name) {
+    function routeNote(name, own) {
+        if (own && (!name || sinks.some(s => s.name === name))) return "With a sound of its own";
         if (!name) return Lab.active ? "With effects" : "";
         return sinks.some(s => s.name === name) ? Lab.active ? "Without effects" : "" : "Not connected. Plays on the default output until it is back";
     }

@@ -1,8 +1,9 @@
-"""Runs Audio Lab's filter for what you hear: filter.py CONF
+"""Runs Audio Lab's filter for what you hear, or for one app: filter.py CONF [app]
 
 Each line on stdin is [nick, config]. A new filter takes the apps over before the old
 one ends, as WirePlumber pauses the player when the output it plays to goes away. The
-last one hands them back to the device, when stdin ends or on SIGTERM."""
+last one hands them back to the device, when stdin ends or on SIGTERM.
+An app's filter is no smart one, so there the app itself is sent from one to the next."""
 import array, json, math, os, random, select, signal, subprocess, sys, time, wave
 
 def objects(kind):
@@ -11,7 +12,9 @@ def objects(kind):
         try: return [o for o in json.loads(subprocess.run(["pw-dump"], capture_output=True, text=True, timeout=2).stdout) if o.get("type", "").endswith(":" + kind) and o.get("info")]
         except (subprocess.TimeoutExpired, ValueError): pass
     return []       # No PipeWire
-def find(nick, name): return next((o["id"] for o in objects("Node") if (o["info"].get("props") or {}).get("node.nick") == nick and o["info"]["props"].get("node.name") == name), None)
+def find(nick, out):
+    """The node apps play into as (id, name), or the one that plays on"""
+    return next(((o["id"], p["node.name"]) for o in objects("Node") if (p := o["info"].get("props") or {}).get("node.nick") == nick and p.get("node.name", "").endswith("_out") == out), None)
 def linked(end, node): return any(o["info"][end + "-node-id"] == node for o in objects("Link"))
 def until(seconds, done):
     end = time.monotonic() + seconds
@@ -33,15 +36,22 @@ def start(nick, conf):
     p = subprocess.Popen(["setpriv", "--pdeathsig", "TERM", "pipewire", "-c", sys.argv[1]], stdin=subprocess.DEVNULL)
     running.append((nick, p))
     def ready():
-        node = find(nick, "slosh_eq_out")
-        return p.poll() is not None or node is not None and linked("output", node)
+        node = find(nick, True)
+        return p.poll() is not None or node is not None and linked("output", node[0])
     until(3, ready)
 def retire(nick, p):
-    node = find(nick, "slosh_eq") if p.poll() is None else None
-    if node is not None:
+    node = find(nick, False) if p.poll() is None else None
+    if node and sys.argv[2:] == ["app"]:
+        after = find(running[-1][0], False) if running[-1][0] != nick else None
+        def gone():
+            left = {o["info"]["output-node-id"] for o in objects("Link") if o["info"]["input-node-id"] == node[0]}
+            for i in left: subprocess.run(["pw-metadata", "-n", "default", str(i), "target.object", after[1], "Spa:String"] if after else ["pw-metadata", "-n", "default", "-d", str(i), "target.object"], capture_output=True)
+            return not left
+        until(2, gone)
+    elif node:
         # WirePlumber then links the apps past it. The entry goes away with the node.
-        subprocess.run(["pw-metadata", "-n", "filters", str(node), "filter.smart.disabled", "true", "Spa:String:JSON"], capture_output=True)
-        until(2, lambda: not linked("input", node))
+        subprocess.run(["pw-metadata", "-n", "filters", str(node[0]), "filter.smart.disabled", "true", "Spa:String:JSON"], capture_output=True)
+        until(2, lambda: not linked("input", node[0]))
     p.terminate()
     try: p.wait(2)
     except subprocess.TimeoutExpired: p.kill()

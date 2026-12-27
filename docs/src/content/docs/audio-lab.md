@@ -35,7 +35,18 @@ Searching loads AutoEQ's list from GitHub, and picking headphones loads their pr
 
 ## Apps
 
-Each app that plays something has a volume and an output here. An app with an output of its own plays there without Audio Lab's effects, as those belong to the default output.
+Each app that plays something has a volume and an output here. An app with an output of its own plays there without Audio Lab's effects, as those belong to the default output. The exception is an app with a sound of its own.
+
+## App sounds
+
+Give an app a sound of its own, such as more bass for your music while calls stay clean. Pick the app, turn it on, and it has its own equalizer, tone, effects and moods. Your saved presets and sounds work there too.
+
+- It plays with its own sound **instead of** the one under **Sound**, not on top of it. Left neutral, it is simply clean.
+- The headphone profile and Sound Boost still apply, as long as the app plays on the default output.
+- It is remembered for the next time the app opens. Turned off, what you had set is kept.
+- **Undo** does not cover this tab.
+
+Each app with its own sound takes some 50 MB of memory, and a little processor time while it plays. Other volume controls may show it as an output named "Slosh: " and the app. App sounds stay on this computer: they are not part of your profiles.
 
 ## Microphone
 

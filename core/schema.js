@@ -22,7 +22,7 @@ const categories = [
 ];
 
 // Audio Lab's own pages, and the groups on each
-const tabs = [["sound", "Sound", ["Equalizer", "Tone", "Effects", "Sound Boost", "Boost limits"]], ["headphones", "Headphones", ["Headphones"]], ["apps", "Apps", ["App volumes"]],
+const tabs = [["sound", "Sound", ["Equalizer", "Tone", "Effects", "Sound Boost", "Boost limits"]], ["headphones", "Headphones", ["Headphones"]], ["apps", "Apps", ["App volumes"]], ["each", "App sounds", []],
     ["mic", "Microphone", ["Microphone effect", "Your own effect", "Share sound into the microphone", "Levels"]]];
 const S = [];
 // Shown by a page's own controls instead of as a row, but still found by search

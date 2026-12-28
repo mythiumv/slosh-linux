@@ -28,7 +28,8 @@ case ${1:-} in
     [ ! -f "$target/scripts/keys.py" ] || python3 -I "$target/scripts/keys.py" off >/dev/null || true
     [ ! -f "$target/scripts/switcher.py" ] || python3 -I "$target/scripts/switcher.py" off >/dev/null || true
     [ ! -f "$target/scripts/levels.sh" ] || sh "$target/scripts/levels.sh" off "$config/slosh" || true
-    rm -rf "$target" "$share/kwin/tabbox/slosh" "$share/slosh/bin"
+    [ ! -f "$target/scripts/snap.sh" ] || sh "$target/scripts/snap.sh" off "$config/slosh" || true
+    rm -rf "$target" "$share/kwin/tabbox/slosh" "$share/slosh/bin" "$share/slosh/source"
     rm -f "$config/autostart/slosh.desktop" "$share/applications/slosh.desktop" "$share/applications/slosh-paste.desktop" "$share/icons/hicolor/scalable/apps/slosh.svg" "$share/dbus-1/services/org.kde.LogoutPrompt.service"
     reload_bus
     echo "Slosh is gone. Your settings are still in $config/slosh, and what you copied in $share/slosh/clipboard."
@@ -56,6 +57,8 @@ stop
 mkdir -p "$config/quickshell" "$config/autostart" "$share/applications" "$config/slosh"
 new=$(mktemp -d "$config/quickshell/.slosh-new.XXXXXX")
 for part in shell.qml core services ui bar panels settings tasks shaders scripts icons switcher paste sound tests; do cp -r "$here/$part" "$new/"; done
+# Which version this is, for the update notice. One with changes of your own has none.
+if [ -e "$here/.git" ] && [ -z "$(git -C "$here" status --porcelain 2>/dev/null || echo x)" ]; then git -C "$here" rev-parse HEAD > "$new/version"; fi
 rm -rf "$target"
 mv "$new" "$target"
 chmod 755 "$target"

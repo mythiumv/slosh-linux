@@ -46,8 +46,8 @@ Scope {
         function task(name: string): string { const t = root.bar.targets.find(t => t.drags && t.width > 0 && (t.model?.display ?? "").includes(name)); return JSON.stringify(t ? { at: t.middle(), windows: t.windows, small: t.small, tucked: t.tucked, active: t.active, pids: t.pids(), others: t.others() } : null); }
         function desktops(): string { return JSON.stringify([Desktops.current, Desktops.count]); }
         // Each new part has a look() of its own, returning what its test needs, and may have act()
-        function part(name: string): string { const p = name === "bands" ? Bands : name === "wallpapers" ? Walls : root.parts[name]; return JSON.stringify((p?.item ?? p)?.look() ?? null); }
-        function act(name: string, what: string, value: string): string { const p = root.parts[name] ?? ({ lab: Lab, clips: Clips, paste: Paste, procs: Procs, bands: Bands, wallpapers: Walls })[name]; return JSON.stringify((p?.item ?? p).act(what, value) ?? null); }
+        function part(name: string): string { const p = name === "bands" ? Bands : name === "wallpapers" ? Walls : name === "snap" ? Snap : name === "timer" ? Countdown : name === "updates" ? Updates : root.parts[name]; return JSON.stringify((p?.item ?? p)?.look() ?? null); }
+        function act(name: string, what: string, value: string): string { const p = root.parts[name] ?? ({ lab: Lab, clips: Clips, paste: Paste, procs: Procs, bands: Bands, wallpapers: Walls, updates: Updates })[name]; return JSON.stringify((p?.item ?? p).act(what, value) ?? null); }
         function idle(): string { return JSON.stringify(idle.isIdle); }
         function page(): string { return Ui.page; }
         function blob(): string { return JSON.stringify([root.bar.blobFrom, root.bar.blobTo]); }
@@ -65,6 +65,7 @@ Scope {
         function where(tip: string): string { const t = root.bar.targets.find(t => t.visible && t.width > 0 && t.tip.toLowerCase().includes(tip.toLowerCase())); return JSON.stringify(t ? t.middle() : null); }
         function apps(): string { return JSON.stringify(root.bar.targets.filter(t => t.drags && t.width > 0).map(t => [t.app, t.middle(), t.shift, t.carried]).sort((a, b) => a[1] - b[1])); }
         function tray(): string { return JSON.stringify({ bar: Tray.onBar.map(i => i.id), behind: Tray.behind.map(i => i.id) }); }
+        function full(): string { return JSON.stringify([Fullscreen.on, Notices.playing, Notices.missed]); }
         function notices(): string { return JSON.stringify(Notices.shown.map(n => n.summary)); }
         function raw(text: string): string { return JSON.stringify(Config.importText(text)); }
         function profile(verb: string, name: string): void { Config[verb + "Profile"](name); }

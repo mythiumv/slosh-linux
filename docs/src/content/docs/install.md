@@ -33,7 +33,9 @@ Its Wi-Fi and Bluetooth menus go too (use System Settings). Slosh shows new noti
 
 ## Update
 
-In the `slosh-linux` folder:
+Once a day Slosh asks github.com whether there is a newer version, and your package mirrors about system updates (with `checkupdates` from `pacman-contrib`, if you have it). It shows a notification with what is new. Its button opens a terminal that gets the new version and asks before it installs. Choose what you want to hear about under **Bar › Tray & alerts › Updates**.
+
+To do it yourself, in the `slosh-linux` folder:
 
 ```bash
 git pull

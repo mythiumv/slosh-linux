@@ -63,6 +63,12 @@ Slosh has its own Alt+Tab, with live previews or large icons. KWin itself shows 
 
 Turn it off under **Tools › Alt+Tab** to get the one you had before.
 
+## Window snapping
+
+Drop a window at the left or right edge of the screen and it takes that half. A corner gives it a quarter, and the top maximizes it. Nothing shows while you drag, and dragging it away brings its old size back.
+
+It is off at first. Turn on **Snap windows where you drop them** under **Tools › Window snapping**, where you also set the sizes, the space around windows and how close to the edge counts. Plasma's own edge snapping, with its preview, makes way meanwhile. Super and the arrow keys keep working as before.
+
 ## Leaving
 
 Press Ctrl+Alt+Del, or the power button in the launcher or quick settings. You can lock, sleep, log out, restart, open the PC's BIOS or shut down. Pick with the mouse or with the arrow keys and Enter, and go back with Esc.

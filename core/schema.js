@@ -7,7 +7,7 @@ const sections = [
     ["look", "Look"], ["motion", "Blob & motion"], ["walls", "Wallpapers"],
     ["layout", "Layout"], ["bar", "Position & size"], ["apps", "Apps"], ["system", "Tray & alerts"], ["clock", "Clock & weather"], ["custom", "Custom modules"],
     ["lab", "Audio Lab"], ["media", "Now playing"],
-    ["quick", "Quick settings"], ["stats", "Telemetry"], ["tasks", "Task manager"], ["clips", "Clipboard & emoji"], ["switcher", "Alt+Tab"],
+    ["quick", "Quick settings"], ["stats", "Telemetry"], ["tasks", "Task manager"], ["clips", "Clipboard & emoji"], ["switcher", "Alt+Tab"], ["snap", "Window snapping"],
     ["keys", "Shortcuts"], ["actions", "Actions"],
     ["profiles", "Profiles"]
 ];
@@ -16,7 +16,7 @@ const categories = [
     ["Appearance", "color-picker-symbolic", ["look", "motion", "walls"]],
     ["Bar", "window-symbolic", ["layout", "bar", "apps", "system", "clock", "custom"]],
     ["Sound", "audio-volume-high-symbolic", ["lab", "media"]],
-    ["Tools", "tools-symbolic", ["quick", "stats", "tasks", "clips", "switcher"]],
+    ["Tools", "tools-symbolic", ["quick", "stats", "tasks", "clips", "switcher", "snap"]],
     ["Control", "input-keyboard-symbolic", ["keys", "actions"]],
     ["Profiles", "user-symbolic", ["profiles"]]
 ];
@@ -327,6 +327,10 @@ add("clock", "Clock", [
     int("dateSize", "Date size", 10, 7, 30, "px"),
     bool("clockBold", "Bold time", false)
 ]);
+add("clock", "Timer", [
+    int("timerMinutes", "Starts at", 10, 1, 600, "min", "The timer is in the calendar"),
+    bool("timerSound", "Sound when it ends", true)
+]);
 add("clock", "Weather", [
     text("weatherPlace", "City", "", "Empty turns weather off. The name is sent to open-meteo.com"),
     choice("weatherUnit", "Unit", "celsius", ["celsius", "fahrenheit"])
@@ -351,15 +355,20 @@ add("system", "Notifications", [
     bool("noticeQuiet", "Do not disturb", false, "Only urgent ones come through"),
     int("noticeTime", "Stay for", 6, 2, 60, "s", "Pointing at one keeps it open")
 ], [
+    bool("noticeGame", "Quiet in fullscreen", true, "Games and films. What came in meanwhile waits in the calendar"),
     int("noticeMax", "Most at once", 4, 1, 8),
     choice("noticeSide", "Side", "right", ["left", "right"])
 ]);
 add("system", "Sound", [
     bool("levels", "Slosh's volume and brightness popup", false, "Instead of Plasma's, whose other small messages go away with it"),
-    int("volumeStep", "Volume step", 5, 1, 20, "%"),
     int("volumeMax", "Highest volume", 100, 50, 400, "%", "Above 100 boosts, and can distort")
 ], [
+    int("volumeStep", "Volume step", 5, 1, 20, "%"),
     bool("volumeText", "Show percentage", true, "On the Volume module, which you can add under Layout")
+]);
+
+add("system", "Updates", [
+    choice("updates", "Tell me about updates to", "Slosh and system", ["Slosh and system", "Slosh", "nothing"], "Asks github.com and your package mirrors once a day. Nothing is installed by itself")
 ]);
 
 add("quick", "Popup", [
@@ -381,6 +390,18 @@ add("switcher", "Window switcher", [
 ], [
     bool("switcherPeek", "Show the chosen window behind it", false, "Hides everything else while you hold Alt, the bar too"),
     bool("switcherClose", "Close windows from it", true, "With its cross, a middle click or Delete")
+]);
+
+add("snap", "Snapping", [
+    bool("snap", "Snap windows where you drop them", false, "At the edges and corners of the screen. Nothing shows while you drag. Takes the place of Plasma's own"),
+    int("snapNear", "How close", 24, 2, 200, "px", "Between the pointer and the edge"),
+    int("snapSplit", "Left side", 50, 20, 80, "%", "The right side gets the rest"),
+    int("snapGap", "Space around windows", 0, 0, 60, "px"),
+    choice("snapTop", "At the top", "maximize", ["maximize", "upper half", "nothing"])
+], [
+    bool("snapCorners", "Corners", true, "A quarter of the screen each"),
+    int("snapRow", "Upper corners", 50, 20, 80, "%", "The lower ones get the rest"),
+    bool("snapBack", "Old size comes back", true, "When you drag it away again")
 ]);
 
 add("keys", "Super key", [
@@ -502,11 +523,13 @@ need("fxLow fxHigh fxDrive fxClip fxRing fxWobble fxDepth fxHumHz fxHum", "Pick 
 need("shareLevel shareVoice", "Turn on Share sound into the microphone first", v => v.shareOn);
 need("weatherUnit weatherEvery", "Enter a City first", v => v.weatherPlace !== "");
 need("trayKeep trayArrowSize", "Turn on Tuck icons behind an arrow first", v => v.trayArrow);
-need("noticeQuiet noticeTime noticeMax noticeSide", "Turn on Show notifications first", v => v.notices);
+need("noticeQuiet noticeGame noticeTime noticeMax noticeSide", "Turn on Show notifications first", v => v.notices);
 need("switcherStyle switcherNames switcherPeek switcherClose", "Turn on Slosh's Alt+Tab first", v => v.switcher);
 need("switcherSize", "Set Style to previews first", v => v.switcher && v.switcherStyle === "previews");
 need("switcherIcon", "Set Style to icons first", v => v.switcher && v.switcherStyle === "icons");
 need("superAlone superSearch superApps superDesktops superClips superEmoji superWalls superCalendar keyTasks", "Turn on Super shortcuts first", v => v.superKeys);
+need("snapNear snapSplit snapGap snapTop snapCorners snapBack", "Turn on Snap windows first", v => v.snap);
+need("snapRow", "Turn on Snap windows and Corners first", v => v.snap && v.snapCorners);
 need("pasteDelay pasteTerminals emojiStay", "Turn on Paste by itself first", v => v.autoPaste);
 need("clipsMax clipsImages", "Turn on Keep a history first", v => v.clipsOn);
 

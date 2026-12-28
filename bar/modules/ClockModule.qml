@@ -24,6 +24,6 @@ Target {
         id: col
         anchors.centerIn: parent
         Txt { anchors.horizontalCenter: parent.horizontalCenter; text: Qt.formatDateTime(clock.date, Config.v.clockFormat); size: Config.v.clockSize; font.bold: Config.v.clockBold; font.features: ({ tnum: 1 }) }
-        Txt { anchors.horizontalCenter: parent.horizontalCenter; text: Qt.formatDateTime(clock.date, Config.v.dateFormat); visible: text !== "" && !bar.upright; size: Config.v.dateSize }
+        Txt { anchors.horizontalCenter: parent.horizontalCenter; text: Countdown.on ? Countdown.text : Qt.formatDateTime(clock.date, Config.v.dateFormat); visible: text !== "" && (!bar.upright || Countdown.on); opacity: Countdown.resting ? 0.5 : 1; font.features: ({ tnum: 1 }); color: Countdown.on ? Tint.accent : Config.v.textColor; size: Config.v.dateSize }
     }
 }

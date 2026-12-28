@@ -11,7 +11,7 @@ Sheet {
     id: root
     name: "calendar"
     wide: 340
-    tall: view.y + view.height + 14
+    tall: timer.y + timer.height + 14
     jump: 130
     readonly property real pad: 16
     readonly property real cell: (wide - 2 * pad) / 7
@@ -90,7 +90,7 @@ Sheet {
     function look() {
         const p = pile.mapToItem(null, 0, 0), v = view.mapToItem(null, 0, 0), c = root.card;
         return { open: open, month: month, at: at, title: title.text, told: heading.text, moving: moving, dragging: drag.active, blob: [blob.x - at * page, blob.y, blob.width, blob.height], view: [v.x, v.y, cell, row], days: [0, 41].map(i => Qt.formatDate(day(month, i), "yyyy-MM-dd")), home: home,
-            card: [c.x, c.y, c.width, c.height], pile: pile.visible ? [p.x, p.y, pile.width, pile.height] : null, rise: rise.value, blur: pile.haze, unread: Notices.unread, clear: spotOf(clearing), quiet: spotOf(quieting),
+            card: [c.x, c.y, c.width, c.height], pile: pile.visible ? [p.x, p.y, pile.width, pile.height] : null, rise: rise.value, blur: pile.haze, unread: Notices.unread, clear: spotOf(clearing), timer: spotOf(starter), quiet: spotOf(quieting),
             list: Notices.history.map(e => ({ app: e.now.appName, title: e.now.summary, live: e.n !== null, buttons: e.now.actions.length })), groups: groups.model.values.slice(), notes: notes() };
     }
     function spotOf(i) { const p = i.mapToItem(null, i.width / 2, i.height / 2); return [p.x, p.y]; }
@@ -171,6 +171,31 @@ Sheet {
                     else root.go(Math.min(Math.max(Math.round(root.at + root.speed * 0.2), root.month - 1), root.month + 1));
                 }
             }
+        }
+    }
+
+    // The timer
+    Item {
+        id: timer
+        x: root.pad; y: view.y + view.height + 8
+        width: root.page; height: 38
+        readonly property int minutes: Config.v.timerMinutes
+        function change(by) { Config.set("timerMinutes", by > 0 ? (minutes < 5 ? minutes + 1 : Math.floor(minutes / 5) * 5 + 5) : minutes <= 5 ? minutes - 1 : Math.ceil(minutes / 5) * 5 - 5); }
+        Rectangle { width: parent.width; height: 1; color: Config.v.cardColor }
+        MouseArea {
+            property real rolled: 0
+            anchors.fill: parent
+            onWheel: e => { rolled += (e.angleDelta.y || e.angleDelta.x) / 120; const by = Math.trunc(rolled); if (by && !Countdown.on) { rolled -= by; timer.change(by); } }
+        }
+        Glyph { id: bell; y: 15; size: 16; source: "chronometer-symbolic" }
+        Txt { x: 24; anchors.verticalCenter: bell.verticalCenter; size: Countdown.on ? 15 : 13; font.weight: Font.DemiBold; font.features: ({ tnum: 1 }); opacity: Countdown.resting ? 0.5 : 1; text: Countdown.on ? Countdown.text : timer.minutes + " min" }
+        Row {
+            anchors.right: parent.right; anchors.rightMargin: -4; y: 8
+            spacing: 6
+            Btn { visible: !Countdown.on; text: "\u2212"; onClicked: timer.change(-1) }
+            Btn { visible: !Countdown.on; text: "+"; onClicked: timer.change(1) }
+            Btn { visible: Countdown.on; text: Countdown.resting ? "Go on" : "Pause"; onClicked: Countdown.pause() }
+            Btn { id: starter; text: Countdown.on ? "Stop" : "Start"; onClicked: if (Countdown.on) Countdown.stop(); else Countdown.start(timer.minutes * 60) }
         }
     }
 

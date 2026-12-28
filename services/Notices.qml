@@ -1,6 +1,7 @@
 pragma Singleton
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Quickshell.Services.Notifications
 import qs.core
 
@@ -52,6 +53,31 @@ Singleton {
         e.n = null;
     }
 
+    // Slosh's own. `done` gets the button that was clicked.
+    function tell(args, done) { teller.createObject(root, { command: ["notify-send", "-a", "Slosh"].concat(args), done: done ?? null }).running = true; }
+    Component {
+        id: teller
+        Process {
+            property var done
+            stdout: StdioCollector { onStreamFinished: { const t = text.trim(); if (t && done) done(t); } }
+            onExited: destroy(1000)
+        }
+    }
+
+    // What came in while a game or film had the screen
+    property int missed: 0
+    readonly property bool playing: Config.v.noticeGame && Fullscreen.on
+    onPlayingChanged: if (playing) after.stop(); else if (missed) after.restart()
+    Timer {
+        id: after
+        interval: 1200      // Not when a game only changes its window
+        onTriggered: {
+            const n = Math.min(root.missed, root.history.length);
+            root.missed = 0;
+            if (n && !root.listing) root.tell(["-e", "-i", "notifications", "-A", "default=Show", n + (n === 1 ? " notification" : " notifications") + " while you were in fullscreen", "Click to see " + (n === 1 ? "it" : "them")], () => { if (!root.listing) Ui.toggle("calendar", null, 0); });
+        }
+    }
+
     // Icon names can arrive as a picture; treat them as icons again
     function named(n) { const s = n?.image ?? ""; return s.startsWith("image://icon/") ? decodeURIComponent(s.slice(13)).replace(/\?.*$/, "") : ""; }
     function photo(n) { return named(n) ? "" : n?.image ?? ""; }
@@ -72,13 +98,13 @@ Singleton {
             onNotification: n => {
                 const urgent = n.urgency === NotificationUrgency.Critical;
                 // Left from before Slosh reloaded, silenced, or right there in the open list
-                const quiet = n.lastGeneration || Config.v.noticeQuiet && !urgent || root.listing;
+                const quiet = n.lastGeneration || (Config.v.noticeQuiet || root.playing) && !urgent || root.listing;
                 if (quiet && n.transient) return;
                 n.tracked = true;
                 n.closed.connect(reason => root.closed(n, reason));
                 if (!n.transient) root.add(n);
                 if (n.lastGeneration) root.seen = Date.now();
-                if (quiet) return;
+                if (quiet) { if (root.playing && !Config.v.noticeQuiet && !n.lastGeneration && !n.transient) root.missed++; return; }
                 // An app may update one that is still on screen
                 root.shown = [n].concat(root.shown.filter(x => x !== n && x.id !== n.id));
                 for (const old of root.shown.slice(Config.v.noticeMax)) root.rest(old);

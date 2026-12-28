@@ -50,6 +50,8 @@ ShellRoot {
     readonly property bool clips: Clips.there
     readonly property string look: Look.written
     readonly property bool fetch: Walls.fetch
+    readonly property string snap: Snap.done
+    readonly property bool news: Updates.there
     LazyLoader { id: levelLoader; active: Levels.on; LevelPanel {} }
 
     // qs -c slosh ipc call slosh launcher
@@ -64,6 +66,9 @@ ShellRoot {
         // An app by its desktop file: open firefox
         function open(id: string): string { const app = DesktopEntries.byId(id); if (!app) return "No such app: " + id; Launch.open(app); return app.name; }
         function calendar(): void { Ui.toggle("calendar", null, 0); }
+        // In minutes: timer 10. 0 stops it.
+        function timer(minutes: real): string { if (minutes > 0) Countdown.start(Math.min(Math.round(minutes * 60), 86400)); else Countdown.stop(); return Countdown.on ? Countdown.text : "stopped"; }
+        function updates(): string { Updates.check(true); return "Looking. A notification tells you."; }
         function clipboard(): void { Ui.toggle("clipboard", null, 0); }
         function emoji(): void { Ui.toggle("emoji", null, 0); }
         function wallpapers(): void { Ui.toggle("wallpapers", null, 0); }

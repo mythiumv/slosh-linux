@@ -24,7 +24,7 @@ QtObject {
         check("search finds every setting by its name and its key", Schema.S.every(s => Schema.find(s.label.toLowerCase()).includes(s) && Schema.find(s.key.toLowerCase()).includes(s)));
         check("a changed setting is always shown", Schema.S.every(s => s.drawn || Schema.rows(s.section, s.group, Object.assign({}, d, { [s.key]: typeof s.def === "string" ? "x" : null }), false).includes(s)));
         check("what a setting needs can be met", Schema.S.every(s => Schema.works(s, d) || [["accentSource", "wallpaper"], ["pillGradient", true], ["pillOpacity", 0.5], ["borderWidth", 1], ["glow", 5], ["hide", "auto-hide"],
-            ["appTitles", true], ["mediaSpin", true], ["eqOn", true], ["micFx", "robot"], ["micFx", "your own"], ["shareOn", true], ["weatherPlace", "x"], ["switcherStyle", "icons"]].some(c => Schema.works(s, Object.assign({}, d, { [c[0]]: c[1] })))));
+            ["appTitles", true], ["mediaSpin", true], ["eqOn", true], ["micFx", "robot"], ["micFx", "your own"], ["shareOn", true], ["weatherPlace", "x"], ["switcherStyle", "icons"], ["snap", true]].some(c => Schema.works(s, Object.assign({}, d, { [c[0]]: c[1] })))));
         Qt.quit();
     }
 }

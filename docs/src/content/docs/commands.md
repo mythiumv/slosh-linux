@@ -36,7 +36,7 @@ Calling the same one again closes it, except for the settings.
 | `open firefox` | An app, by the name of its desktop file |
 | `close` | Nothing: closes everything Slosh has open |
 
-The pages are `look`, `motion`, `walls`, `layout`, `bar`, `apps`, `system`, `clock`, `custom`, `lab`, `media`, `quick`, `stats`, `tasks`, `clips`, `switcher`, `keys`, `actions` and `profiles`.
+The pages are `look`, `motion`, `walls`, `layout`, `bar`, `apps`, `system`, `clock`, `custom`, `lab`, `media`, `quick`, `stats`, `tasks`, `clips`, `switcher`, `snap`, `keys`, `actions` and `profiles`.
 
 ## Quick settings
 
@@ -48,6 +48,13 @@ qs -c slosh ipc call slosh slide brightness 60  # or volume, microphone, vibranc
 ```
 
 Something your PC does not have answers `Not here`.
+
+## Timer and updates
+
+```bash
+qs -c slosh ipc call slosh timer 10     # minutes, 0 stops it
+qs -c slosh ipc call slosh updates      # looks now, and tells you in a notification
+```
 
 ## Settings and profiles
 

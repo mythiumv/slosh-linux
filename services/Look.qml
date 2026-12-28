@@ -11,7 +11,7 @@ Singleton {
     readonly property string text: {
         const values = Object.assign({}, Config.v, { accent: String(Tint.accent) });
         for (const k of ["layout", "actions", "custom", "shareApps", "pinned"]) delete values[k];
-        return JSON.stringify({ version: 1, values: values });
+        return JSON.stringify({ version: 1, wallpaper: Tint.wallpaper, values: values });
     }
     onTextChanged: if (!wait.running) wait.start()
     Component.onCompleted: wait.start()

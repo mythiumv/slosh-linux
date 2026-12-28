@@ -13,7 +13,13 @@ A command switches too:
 qs -c slosh ipc call slosh profile "my profile"
 ```
 
-### Share your setup
+### Share your look
+
+**Copy my look** puts a short code on the clipboard, starting with `slosh:`. Send it to a friend. They paste it under **Profiles**, see a small preview, and press **Melt into it**: the bar melts into a puddle, changes, and rises again in your look. **Bring back my old look** goes back.
+
+In it are colors, shapes, motion, clock formats and the bar's layout. Left out are commands, custom modules, pinned apps, your city, wallpapers and shortcuts, and theirs stay as they were.
+
+### Share your whole setup
 
 **Copy settings to share** puts them on the clipboard as text. Check it for private commands before you post it.
 

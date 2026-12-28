@@ -44,7 +44,7 @@ PanelWindow {
 
     mask: Region { item: hit }
     IdleInhibitor { window: root; enabled: Quick.awake }
-    BackgroundEffect.blurRegion: Config.v.blur && Config.v.pillOpacity < 1 ? blurred : null
+    BackgroundEffect.blurRegion: Ui.melt === 0 && Config.v.blur && Config.v.pillOpacity < 1 ? blurred : null
     Region { id: blurred; regions: blurPieces.instances }
     Variants {
         id: blurPieces
@@ -322,7 +322,30 @@ PanelWindow {
         const depth = Config.v.margin + thickness / 2 - hiddenBy * (thickness + Config.v.margin + 30);
         return farEdge ? (upright ? width : height) - depth : depth;
     }
+    // Melting: the pills run into each other and sink to the edge of the screen, where they bubble
+    property real simmer: 0
+    function puddle(shapes, dt) {
+        const m = Ui.melt, k = Math.min(Math.max(m, 0), 1), low = 11, flat = farEdge ? (upright ? width : height) - low : low;
+        const mix = (a, b, t) => a + (b - a) * t, make = (at, over, half, tall) => upright ? Qt.vector4d(over, at, tall, half) : Qt.vector4d(at, over, half, tall);
+        simmer += dt;
+        const rest = shapes.map(s => upright ? { at: s.y, over: s.x, half: s.w, tall: s.z } : { at: s.x, over: s.y, half: s.z, tall: s.w }).sort((a, b) => a.at - b.at);
+        if (!rest.length) rest.push({ at: span / 2, over: flat, half: 0, tall: 0 });
+        const out = rest.map((s, i) => {
+            const before = rest[i - 1], after = rest[i + 1];
+            const from = before ? (before.at + before.half + s.at - s.half) / 2 - 16 : -20, to = after ? (s.at + s.half + after.at - after.half) / 2 + 16 : span + 20;
+            const a = mix(s.at - s.half, from, k), b = mix(s.at + s.half, to, k);
+            return make((a + b) / 2, mix(s.over, flat, m), (b - a) / 2, Math.max(mix(s.tall, low, m), 2));
+        });
+        for (let i = 0; out.length < 12; i++) {
+            const t = simmer * (0.55 + i % 3 * 0.17) + i * 0.37, up = t % 1, at = span * (((i * 0.618 + Math.floor(t) * 0.27) % 1) * 0.94 + 0.03);
+            const size = (7 + i % 4 * 3) * Math.sin(Math.PI * up) * k * k;
+            if (size < 1) { out.push(Qt.vector4d(0, 0, 0, 0)); continue; }
+            out.push(make(at, flat + (farEdge ? -1 : 1) * (4 + up * 22), size, size));
+        }
+        return out;
+    }
     function step(dt) {
+        const passed = Math.min(dt, 0.05);
         dt = Config.v.animations ? Math.min(dt, 0.05) * Config.v.speed : 60;
         let busy = false;
         for (let i = 0; i < pills.count; i++) busy = pills.itemAt(i)?.step(dt) || busy;
@@ -335,10 +358,10 @@ PanelWindow {
             if (p && !p.clear && p.b.x - p.a.x > 1) shapes.push(p.shape(line));
         }
         if (upright) strip.x = line - thickness / 2; else strip.y = line - thickness / 2;
-        goo.shapes = shapes;
+        goo.shapes = Ui.melt !== 0 ? puddle(shapes, passed) : shapes;
         // The two edges can cross while bouncing, so it never gets too thin
-        const wide = Math.abs(br.x - bl.x), size = Math.max(wide, blobSize * 0.6) - 2 * squeeze.x;
-        const mid = (bl.x + br.x) / 2, tall = thickness - 2 * Config.v.blobInset - 2 * squeeze.x
+        const wide = Math.abs(br.x - bl.x), dry = Math.max(1 - Math.max(Ui.melt, 0) * 2.5, 0), size = (Math.max(wide, blobSize * 0.6) - 2 * squeeze.x) * dry;
+        const mid = (bl.x + br.x) / 2, tall = dry * thickness - 2 * Config.v.blobInset - 2 * squeeze.x
             - Math.min(Math.max((wide - blobSize) * Config.v.blobThin / 100, 0), thickness * 0.45);
         goo.blob = !aimed || size < 2 || tall < 2 ? Qt.vector4d(0, 0, 0, 0)
             : upright ? Qt.vector4d(line, mid, tall / 2, size / 2) : Qt.vector4d(mid, line, size / 2, tall / 2);
@@ -346,7 +369,8 @@ PanelWindow {
         blobTo = goo.blob.z > 0 ? mid + size / 2 : 0;
         moving = busy;
     }
-    FrameAnimation { running: root.moving; onTriggered: root.step(frameTime) }
+    Connections { target: Ui; function onMeltChanged() { root.wake(); } }
+    FrameAnimation { running: root.moving || Ui.melt !== 0; onTriggered: root.step(frameTime) }
 
     Goo {
         id: goo
@@ -358,10 +382,13 @@ PanelWindow {
         sheen: Config.v.sheen
         borderWidth: Config.v.borderWidth
         borderColor: Config.v.borderColor
-        glow: Config.v.glow
+        glow: Config.v.glow * Math.min(Math.max(1 - Ui.melt * 2, 0), 1)
         glowColor: Qt.alpha(Config.v.glowColor, Config.v.glowOpacity)
         pillA: Qt.alpha(Config.v.pillColor, Config.v.pillOpacity)
-        pillB: Config.v.pillGradient ? Qt.alpha(Config.v.pillColor2, Config.v.pillOpacity) : pillA
+        pillB: Config.v.pillGradient ? Qt.alpha(Config.v.pillColor2, Config.v.pillOpacity) : Qt.alpha(Config.v.pillColor, Config.v.pillOpacity)
+        // While melted, the new color flows in from one end
+        Behavior on pillA { enabled: Ui.melt !== 0; ColorAnimation { duration: 350 } }
+        Behavior on pillB { enabled: Ui.melt !== 0; SequentialAnimation { PauseAnimation { duration: 250 } ColorAnimation { duration: 400 } } }
         blobColor: Config.v.blobAccent ? Qt.alpha(Tint.accent, Config.v.blobOpacity) : Qt.alpha(Config.v.blobColor, Config.v.blobOpacity)
     }
 
@@ -384,6 +411,7 @@ PanelWindow {
         onPositionChanged: root.findHovered()
         Item {
             id: strip
+            opacity: Math.max(1 - Math.max(Ui.melt, 0) * 3, 0)
             width: root.upright ? root.thickness : parent.width
             height: root.upright ? parent.height : root.thickness
             Repeater {

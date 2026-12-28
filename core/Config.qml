@@ -94,6 +94,19 @@ Singleton {
         }
     }
 
+    // A look as a short code. Every key of a look that is not in it is at its default.
+    function lookCode() { return "slosh:" + Schema.pack(JSON.stringify(Schema.lookOf(v))); }
+    // The values in a code, or null. It may have been broken into lines or have words around it.
+    function readLook(text) {
+        const m = /slosh:([\w+\/]+=*)/.exec(text.slice(0, 20000).replace(/\s+/g, ""));
+        try { return m ? Schema.lookOf(parse(Schema.unpack(m[1]))) : null; } catch (e) { return null; }
+    }
+    function wear(look) {
+        const next = Object.assign({}, v), d = Schema.defaults();
+        for (const k of Schema.lookKeys) next[k] = d[k];
+        replace(Object.assign(next, Schema.lookOf(look)));
+    }
+
     // A script may end Slosh right after changing something
     function flush() { if (saving.running) { saving.stop(); saving.triggered(); } }
     function cleanName(name) { return name.replace(/[^\w \-]/g, "").trim().slice(0, 40); }

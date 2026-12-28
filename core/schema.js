@@ -534,6 +534,45 @@ need("snapRow", "Turn on Snap windows and Corners first", v => v.snap && v.snapC
 need("pasteDelay pasteTerminals emojiStay", "Turn on Paste by itself first", v => v.autoPaste);
 need("clipsMax clipsImages", "Turn on Keep a history first", v => v.clipsOn);
 
+// Text to base64 and back. Qt's own functions for it are on their way out.
+const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+function pack(text) {
+    const bytes = unescape(encodeURIComponent(text));
+    let out = "";
+    for (let i = 0; i < bytes.length; i += 3) {
+        const n = bytes.charCodeAt(i) << 16 | (bytes.charCodeAt(i + 1) || 0) << 8 | (bytes.charCodeAt(i + 2) || 0);
+        for (let k = 0; k < 4; k++) out += i + k > bytes.length ? "=" : LETTERS[n >> 18 - 6 * k & 63];
+    }
+    return out;
+}
+function unpack(code) {
+    let bits = 0, n = 0, bytes = "";
+    for (const c of code.replace(/=+$/, "")) {
+        n = (n << 6 | LETTERS.indexOf(c)) & 0xffff;
+        bits += 6;
+        if (bits >= 8) { bits -= 8; bytes += String.fromCharCode(n >> bits & 255); }
+    }
+    return decodeURIComponent(escape(bytes));
+}
+
+// What a look to share is made of: how Slosh looks and moves. Nothing that is a habit, a
+// folder, a place, a command or tied to this computer.
+const lookKeys = new Set(["layout", ...S.filter(s => ["look", "motion", "bar"].includes(s.section)).map(s => s.key),
+    ..."startClear startPlain startSize startZoom hoverZoom searchWidth searchBlob searchColors iconSize iconGap roundIcons indicator dotSize dotGap dotsAlways appTitles titleWidth".split(" "),
+    ..."clockFormat dateFormat clockSize dateSize clockBold mediaArt mediaArtist mediaButtons mediaSpin mediaWidth mediaProgress vizBars vizBarWidth vizMirror".split(" "),
+    ..."trayStyle trayIconSize trayArrowSize trayGap quickWidth quickColumns quickNotes sliderPills".split(" ")]);
+for (const k of "screens layer hide hideDelay animations ownTitlebar titleButtons".split(" ")) lookKeys.delete(k);
+// Only those, and only where they differ from the defaults. Other people do not have your custom modules.
+function lookOf(values) {
+    const all = clean(values), out = {};
+    for (const k in all) if (lookKeys.has(k)) out[k] = all[k];
+    if (out.layout) {
+        const own = out.layout, side = s => own[s].map(p => p.filter(m => !m.startsWith("custom:"))).filter(p => p.length);
+        out.layout = { start: side("start"), center: side("center"), end: side("end") };
+    }
+    return out;
+}
+
 function works(s, v) { return !s.needs || s.needs.test(v); }
 function name(section) { return sections.find(s => s[0] === section)?.[1] ?? ""; }
 function category(section) { return categories.find(c => c[2].includes(section)); }

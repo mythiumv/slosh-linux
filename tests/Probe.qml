@@ -67,6 +67,12 @@ Scope {
         function tray(): string { return JSON.stringify({ bar: Tray.onBar.map(i => i.id), behind: Tray.behind.map(i => i.id) }); }
         function full(): string { return JSON.stringify([Fullscreen.on, Notices.playing, Notices.missed]); }
         function notices(): string { return JSON.stringify(Notices.shown.map(n => n.summary)); }
+        function code(): string { return Config.lookCode(); }
+        function shared(text: string): string { return JSON.stringify(Config.readLook(text)); }
+        function melt(text: string): void { const l = Config.readLook(text); Ui.meltInto(() => Config.wear(l)); }
+        function button(text: string): string { const find = i => { if (i.text === text && i.clicked && i.visible) return i; for (const c of i.children) { const f = find(c); if (f) return f; } return null; }; const b = find(root.settings.item.contentItem); if (b?.usable) b.clicked(); return String(!!b?.usable); }
+        function melted(): string { return String(Ui.melt); }
+        function paste(text: string): void { const find = i => { if (i.hint === "Paste a look here") return i; for (const c of i.children) { const f = find(c); if (f) return f; } return null; }; find(root.settings.item.contentItem).input.text = text; }
         function raw(text: string): string { return JSON.stringify(Config.importText(text)); }
         function profile(verb: string, name: string): void { Config[verb + "Profile"](name); }
         function state(): string {

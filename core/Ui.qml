@@ -5,6 +5,7 @@ import "schema.js" as Schema
 
 // What is open, and where on the bar it belongs.
 Singleton {
+    id: root
     property string sheet: ""       // "", launcher, telemetry or menu
     property bool settings: false
     property string page: "look"
@@ -38,6 +39,23 @@ Singleton {
         sheet = "";
         toggle("menu", bar, at);
         if (!bar) { screen = there; from = was; }
+    }
+    // The bar melts into a puddle, changes there, and rises again. 1 is all puddle.
+    property real melt: 0
+    property var change: null
+    function meltInto(what) {
+        if (melting.running) return;
+        if (!Config.v.animations) { what(); return; }
+        change = what;
+        melting.start();
+    }
+    SequentialAnimation {
+        id: melting
+        NumberAnimation { target: root; property: "melt"; to: 1; duration: 750; easing.type: Easing.InOutCubic }
+        PauseAnimation { duration: 200 }
+        ScriptAction { script: root.change() }
+        PauseAnimation { duration: 650 }
+        NumberAnimation { target: root; property: "melt"; to: 0; duration: 900; easing.type: Easing.OutBack; easing.overshoot: 1.1 }
     }
     function reopen() { Qt.callLater(() => { settings = false; Qt.callLater(() => settings = true); }); }
     function openSettings(where, key) {

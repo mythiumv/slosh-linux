@@ -20,6 +20,10 @@ panels() { plasma 'print(panels().length)' | python3 -c 'import json, sys; print
 
 case ${1:-} in
 --uninstall)
+    # Only Plasma can take its shortcuts and panel back
+    if [[ ${XDG_CURRENT_DESKTOP:-} != *KDE* ]] && [ -d "$target" ] && command -v plasmashell >/dev/null && [ -f "$config/slosh/keys-before.json" -o -f "$backup" ]; then
+        echo "Slosh still has to give Plasma its shortcuts and panel back. Log in to Plasma and run this again."; exit 1
+    fi
     stop
     if [ -f "$backup" ] && [ "$(panels)" = 0 ]; then
         plasma 'loadTemplate("org.kde.plasma.desktop.defaultPanel")' >/dev/null

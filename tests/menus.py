@@ -74,6 +74,15 @@ if PART in ("", "keys"):
     kde("doRegister", "as", 4, "unisic", "shoot", "Unisic", "Shoot"); M2 = 0x10000000 | ord("2"); kde("setShortcutKeys", "asa(ai)u", 4, "unisic", "shoot", "Unisic", "Shoot", 1, 4, M2, 0, 0, 0, 2)
     put("superKeys", True, 2.5); ok("on takes them from Plasma's panel", holds(M1) == ["slosh"], holds(M1)); ok("but not from another app", holds(M2) == ["unisic"], holds(M2))
     put("superKeys", False, 2.5); ok("and off gives them back", holds(M1) == ["plasmashell"], holds(M1))
+    # Where KDE does not answer, as on another desktop, the backup is neither made nor lost
+    K = S + "/nokde"; B = K + "/slosh/keys-before.json"; os.makedirs(K + "/slosh"); alone = dict(os.environ, XDG_CONFIG_HOME=K, DBUS_SESSION_BUS_ADDRESS="unix:path=/nonexistent")
+    def script(*a): return subprocess.run([sys.executable, "-I", D + "/scripts/keys.py", *a], env=alone, capture_output=True, text=True).returncode
+    ok("without KDE no key counts as taken", script("on", "apps") and not os.path.exists(B))
+    old = json.dumps({"taken": {"a": {"id": ["x", "a", "X", "A"], "keys": [1]}, "b": {"id": ["x", "b", "X", "B"], "keys": [2]}}, "done": ["app1"]}); open(B, "w").write(old)
+    ok("nor as given back", script("off") and open(B).read() == old)
+    spec = importlib.util.spec_from_file_location("keys", D + "/scripts/keys.py"); k = importlib.util.module_from_spec(spec); spec.loader.exec_module(k); k.before = B
+    k.call = lambda m, s, *a: None if m == "setForeignShortcutKeys" and "a" in a else []; k.off(); left = json.load(open(B)); ok("what KDE refuses stays saved", list(left["taken"]) == ["a"] and left["done"] == [], left)
+    k.call = lambda m, s, *a: []; k.off(); ok("and is gone once it is given back", not os.path.exists(B))
     put("desktopCount", 2, 3); ok("fewer desktops", desk()[1] == 2, desk())
 bad = sorted({re.sub(r"\x1b\[[0-9;]*m", "", l).strip() for l in open(S + "/mouse.txt") if ("WARN" in l or "ERROR" in l) and not re.search("built against|portal|pipewire|org.bluez|pixmap|Could not load icon", l, re.I)}); ok("no warnings", not bad, bad[:8])
 q.terminate(); w.kill(); rat.kill()

@@ -31,6 +31,10 @@ ACTIONS = [("super", "Super", [0x01000022], "super"), ("search", "Search", [META
 ACTIONS += [(f"app{n}", f"Pinned app {n}", [META | ord(str(n))], "apps") for n in range(1, 10)]
 ACTIONS += [(f"desktop{n}", f"Go to desktop {n}", [META | SHIFT | ord(str(n)), META | ord(SHIFTED[n - 1])], "desktops") for n in range(1, 10)]
 
+def save(saved):
+    with open(before + ".new", "w") as f: json.dump(saved, f, indent=1)
+    os.replace(before + ".new", before)
+
 def on(wanted):
     saved = json.load(open(before)) if os.path.exists(before) else None
     if saved is None:
@@ -58,7 +62,7 @@ def on(wanted):
         call("doRegister", "as", *me)
         call("setShortcutKeys", "asa(ai)u", *me, *keys(combos), DEFAULT)
         call("setShortcutKeys", "asa(ai)u", *me, *keys(combos), PRESENT)
-    with open(before, "w") as f: json.dump(saved, f, indent=1)
+    save(saved)
     return [f"{title} ({component})" for name, component, key in busy for n, title, *_ in ACTIONS if n == name]
 
 def off():
@@ -66,9 +70,14 @@ def off():
         call("setInactive", "as", *ids("slosh", name, "Slosh", title))
         call("unregister", "ss", "slosh", name)
     if os.path.exists(before):
-        for t in json.load(open(before))["taken"].values(): call("setForeignShortcutKeys", "asa(ai)", *ids(*t["id"]), *keys(t["keys"]))
-        os.remove(before)
+        # What KDE did not take back stays saved for the next time
+        left = {n: t for n, t in json.load(open(before))["taken"].items() if call("setForeignShortcutKeys", "asa(ai)", *ids(*t["id"]), *keys(t["keys"])) is None}
+        if left: save({"taken": left, "done": []})
+        else: os.remove(before)
     return []
 
 if __name__ == "__main__":
+    # Without an answer, as outside Plasma, nothing may count as taken or given back.
+    # Three tries, as KDE can be slow right after logging in.
+    if all(call("allComponents", "") is None for _ in range(3)): sys.exit("KDE's shortcuts do not answer, so they were left alone.")
     print(json.dumps(on(sys.argv[2].split(",")) if sys.argv[1] == "on" else off()))

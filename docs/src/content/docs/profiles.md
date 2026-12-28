@@ -19,6 +19,8 @@ qs -c slosh ipc call slosh profile "my profile"
 
 In it are colors, shapes, motion, clock formats and the bar's layout. Left out are commands, custom modules, pinned apps, your city, wallpapers and shortcuts, and theirs stay as they were.
 
+![The bar melts into a puddle, changes color and rises again in a new look](../../../../screenshots/melt.gif)
+
 ### Share your whole setup
 
 **Copy settings to share** puts them on the clipboard as text. Check it for private commands before you post it.

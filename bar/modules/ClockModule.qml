@@ -11,6 +11,15 @@ Target {
     implicitWidth: col.width + 12
     implicitHeight: col.height + 4
     SystemClock { id: clock; precision: Config.v.clockFormat.includes("s") ? SystemClock.Seconds : SystemClock.Minutes }
+    // Something came in since you last looked
+    Rectangle {
+        anchors { left: col.right; leftMargin: -1; top: col.top; topMargin: 1 }
+        width: 6; height: 6; radius: 3
+        color: Tint.accent
+        visible: dot.value > 0.05
+        scale: dot.value
+        readonly property Springy dot: Springy { id: dot; from: 0; to: Notices.unread && Config.v.notices ? 1 : 0; enabled: Config.v.animations }
+    }
     Column {
         id: col
         anchors.centerIn: parent

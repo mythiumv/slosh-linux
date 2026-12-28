@@ -32,6 +32,7 @@ ShellRoot {
     TelemetryPanel {}
     MenuPanel { id: menuPanel }
     NoticesPanel {}
+    CalendarPanel { id: calendarPanel }
     SearchPanel {}
     TrayPanel {}
     QuickPanel { id: quickPanel }
@@ -62,6 +63,7 @@ ShellRoot {
         function slide(item: string, percent: int): string { const i = Quick.items[item]; if (!i?.there || !i.slider) return "Not here: " + item; i.slide(Math.max(0, Math.min(percent, 100)) / 100); return item; }
         // An app by its desktop file: open firefox
         function open(id: string): string { const app = DesktopEntries.byId(id); if (!app) return "No such app: " + id; Launch.open(app); return app.name; }
+        function calendar(): void { Ui.toggle("calendar", null, 0); }
         function clipboard(): void { Ui.toggle("clipboard", null, 0); }
         function emoji(): void { Ui.toggle("emoji", null, 0); }
         function wallpapers(): void { Ui.toggle("wallpapers", null, 0); }
@@ -85,6 +87,6 @@ ShellRoot {
     // Only for tests/stress.py
     LazyLoader {
         active: Quickshell.env("SLOSH_TEST") === "1"
-        component: Component { Probe { bars: everyBar; settings: settingsLoader; quick: quickPanel; menu: menuPanel; parts: ({ settings: settingsLoader, clipboard: clipboardPanel, emoji: emojiPanel, power: powerPanel, walls: wallPanel, level: levelLoader, tasks: tasksLoader }) } }
+        component: Component { Probe { bars: everyBar; settings: settingsLoader; quick: quickPanel; menu: menuPanel; parts: ({ settings: settingsLoader, clipboard: clipboardPanel, emoji: emojiPanel, power: powerPanel, walls: wallPanel, calendar: calendarPanel, level: levelLoader, tasks: tasksLoader }) } }
     }
 }

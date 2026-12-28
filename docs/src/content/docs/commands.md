@@ -26,6 +26,7 @@ Calling the same one again closes it, except for the settings.
 | `quick` | Quick settings |
 | `clipboard` | The clipboard history |
 | `emoji` | Emoji |
+| `calendar` | The calendar and your notifications |
 | `wallpapers` | Your saved wallpapers, side by side |
 | `telemetry` | Telemetry |
 | `tasks` | The task manager |

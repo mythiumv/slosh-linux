@@ -43,6 +43,7 @@ Singleton {
         case "lock screen": Quickshell.execDetached(["loginctl", "lock-session"]); break;
         case "clipboard": Ui.toggle("clipboard", bar, along); break;
         case "emoji": Ui.toggle("emoji", bar, along); break;
+        case "calendar": Ui.toggle("calendar", bar, along); break;
         case "wallpapers": Ui.toggle("wallpapers", bar, along); break;
         case "task manager": taskManager(); break;
         case "sound settings": Launch.run(["systemsettings", "kcm_pulseaudio"]); break;

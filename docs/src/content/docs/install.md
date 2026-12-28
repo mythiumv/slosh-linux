@@ -28,7 +28,7 @@ To remove Plasma's panel without being asked, or later on:
 ```
 
 :::note[What goes with Plasma's panel]
-Its Wi-Fi and Bluetooth menus go too (use System Settings), and so does its list of past notifications. Slosh shows new notifications once Plasma has restarted: log out and in, or run `systemctl --user restart plasma-plasmashell.service`.
+Its Wi-Fi and Bluetooth menus go too (use System Settings). Slosh shows new notifications once Plasma has restarted: log out and in, or run `systemctl --user restart plasma-plasmashell.service`.
 :::
 
 ## Update

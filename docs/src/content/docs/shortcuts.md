@@ -12,6 +12,7 @@ description: Every key, click and scroll of Slosh, and how to change them.
 | Super+Shift+1 to 9 | Switch desktops |
 | Super+V | Clipboard history |
 | Super+. | Emoji |
+| Super+N | Calendar and notifications |
 | Super+Shift+W | Your saved wallpapers |
 | Ctrl+Shift+Esc | Task manager |
 | Alt+Tab | Switch windows |
@@ -33,6 +34,7 @@ For anything else, bind one of the [commands](../commands/) in Plasma's shortcut
 | Emoji | Ctrl+T | Skin tone |
 | Emoji | Ctrl+C | Only copy |
 | Alt+Tab | Delete | Close the window |
+| Calendar | Left, Right, Home | Change the month, back to today |
 | Task manager | Delete | End the task |
 | Task manager | Ctrl+F | Search |
 

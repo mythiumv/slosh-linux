@@ -174,7 +174,7 @@ PanelWindow {
 
     // Opened by keys alone and not part of anything on the bar, so the blob stays where it is
     readonly property bool floating: Ui.sheet === "clipboard" || Ui.sheet === "emoji"
-    readonly property var sheetPlaces: ({ telemetry: "stats", launcher: "start", search: "search", tray: "tray", quick: "quick", clipboard: "quick", emoji: "quick" })
+    readonly property var sheetPlaces: ({ telemetry: "stats", launcher: "start", search: "search", tray: "tray", quick: "quick", clipboard: "quick", emoji: "quick", calendar: "clock" })
     // A panel opened by a command comes out of its place on the bar too
     function anchorSheet() {
         if (!Ui.sheet || Ui.sheet === "search" || Ui.from || Ui.screen !== screen) return;

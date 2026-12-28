@@ -41,14 +41,6 @@ PanelWindow {
                 required property var modelData
                 readonly property bool urgent: modelData?.urgency === NotificationUrgency.Critical
                 readonly property var buttons: (modelData?.actions ?? []).filter(a => a.identifier !== "default" && a.text)
-                // Icon names can arrive as a picture; treat them as icons again
-                readonly property string sent: modelData?.image ?? ""
-                readonly property string named: sent.startsWith("image://icon/") ? decodeURIComponent(sent.slice(13)).replace(/\?.*$/, "") : ""
-                readonly property string photo: named ? "" : sent
-                function plain(t) {     // Some apps send markup without asking
-                    return String(t ?? "").replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]{0,500}>/g, "")
-                        .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, "&").slice(0, 1000);
-                }
                 width: list.width
                 height: body.height + 28
                 radius: Config.v.panelCorner
@@ -64,7 +56,7 @@ PanelWindow {
                     // An app's own time wins, but never too short to read
                     interval: card.modelData?.expireTimeout > 0 ? Math.max(card.modelData.expireTimeout, 2000) : Config.v.noticeTime * 1000
                     running: !area.containsMouse && !card.urgent && card.modelData?.expireTimeout !== 0
-                    onTriggered: card.modelData?.expire()
+                    onTriggered: if (card.modelData) Notices.rest(card.modelData)
                 }
                 MouseArea {
                     id: area
@@ -75,28 +67,15 @@ PanelWindow {
                         const n = card.modelData, open = n.actions.find(a => a.identifier === "default");
                         if (e.button === Qt.LeftButton && open) open.invoke(); else n.dismiss();
                     }
-                    Picture {
-                        x: 16; y: 14
-                        size: 36
-                        visible: photo.status !== Image.Ready
-                        source: card.named || card.modelData?.appIcon || DesktopEntries.byId(card.modelData?.desktopEntry ?? "")?.icon || "preferences-desktop-notification-bell"
-                    }
-                    Image {
-                        id: photo
-                        x: 16; y: 14; width: 36; height: 36
-                        source: card.photo
-                        sourceSize: Qt.size(96, 96)
-                        fillMode: Image.PreserveAspectFit
-                        asynchronous: true
-                    }
+                    NoticeIcon { x: 16; y: 14; notice: card.modelData }
                     Column {
                         id: body
                         x: 64; y: 14
                         width: parent.width - 80
                         spacing: 3
                         Txt { width: parent.width; text: card.modelData?.appName ?? ""; visible: text !== ""; dim: true; size: 11 }
-                        Txt { width: parent.width; text: card.plain(card.modelData?.summary); size: 13; font.weight: Font.DemiBold; wrapMode: Text.Wrap; maximumLineCount: 2 }
-                        Txt { width: parent.width; text: card.plain(card.modelData?.body); visible: text !== ""; wrapMode: Text.Wrap; maximumLineCount: area.containsMouse ? 14 : 4 }
+                        Txt { width: parent.width; text: Notices.plain(card.modelData?.summary); size: 13; font.weight: Font.DemiBold; wrapMode: Text.Wrap; maximumLineCount: 2 }
+                        Txt { width: parent.width; text: Notices.plain(card.modelData?.body); visible: text !== ""; wrapMode: Text.Wrap; maximumLineCount: area.containsMouse ? 14 : 4 }
                         Flow {
                             width: parent.width
                             visible: card.buttons.length > 0

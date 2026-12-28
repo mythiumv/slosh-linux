@@ -8,22 +8,80 @@ import qs.core
 // on Plasma means when its panel is gone.
 Singleton {
     id: root
-    property var shown: []      // Newest first
+    property var shown: []      // On screen by themselves, newest first
+    property var history: []    // What the calendar lists, newest first. Only in memory, never on disk.
+    property double seen: 0
+    readonly property bool unread: history.some(e => e.at > seen)
+    readonly property bool listing: Ui.sheet === "calendar"
+    onListingChanged: {
+        seen = Date.now();
+        if (listing) for (const n of shown.slice()) if (n.transient) n.expire(); else drop(n);
+    }
+    // Not an inline component: an update that adds one to a singleton fails to load into a running Slosh
+    Component {
+        id: entry
+        QtObject {
+            property var n              // Null once the app was told it is over
+            property var last: null     // What it said then
+            property double at: 0
+            property string key: ""
+            readonly property var now: last ?? n
+        }
+    }
+
     function drop(n) { shown = shown.filter(x => x !== n); }
+    // Its time on screen is over. It stays open for its app, so its buttons keep working in the list, unless the app set a time.
+    function rest(n) { if (n.transient || n.expireTimeout > 0) n.expire(); else drop(n); }
+    function forget(e) { history = history.filter(x => x !== e); e.destroy(1000); }
+    function remove(e) { if (e.n) e.n.dismiss(); else forget(e); }
+    function clear() { for (const e of history.slice()) remove(e); }
+    function add(n) {
+        const old = history.find(e => e.n === n), e = old ?? entry.createObject(root, { n: n, key: n.desktopEntry || n.appName || "Other" });
+        e.at = Date.now();
+        history = [e].concat(history.filter(x => x !== e));
+        for (const x of history.slice(100)) remove(x);
+        if (listing) seen = e.at;
+    }
+    function closed(n, reason) {
+        drop(n);
+        const e = history.find(e => e.n === n);
+        if (!e) return;
+        if (reason !== NotificationCloseReason.Expired) { forget(e); return; }
+        // Pictures sent along are gone with it, icons and files are not
+        e.last = { appName: n.appName, summary: n.summary, body: n.body, appIcon: n.appIcon, desktopEntry: n.desktopEntry, urgency: n.urgency, actions: [], image: /^(image:\/\/icon\/|file:|\/)/.test(n.image) ? n.image : "" };
+        e.n = null;
+    }
+
+    // Icon names can arrive as a picture; treat them as icons again
+    function named(n) { const s = n?.image ?? ""; return s.startsWith("image://icon/") ? decodeURIComponent(s.slice(13)).replace(/\?.*$/, "") : ""; }
+    function photo(n) { return named(n) ? "" : n?.image ?? ""; }
+    function icon(n) { return n?.appIcon || DesktopEntries.byId(n?.desktopEntry ?? "")?.icon || "preferences-desktop-notification-bell"; }
+    function plain(t) {     // Some apps send markup without asking
+        return String(t ?? "").replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]{0,500}>/g, "")
+            .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, "&").slice(0, 1000);
+    }
+
     LazyLoader {
         active: Config.v.notices
+        onActiveChanged: if (!active) { root.shown = []; for (const e of root.history.slice()) root.forget(e); }
         NotificationServer {
             bodySupported: true
             actionsSupported: true
             imageSupported: true
+            persistenceSupported: true
             onNotification: n => {
                 const urgent = n.urgency === NotificationUrgency.Critical;
-                if (Config.v.noticeQuiet && !urgent) return;
+                // Left from before Slosh reloaded, silenced, or right there in the open list
+                const quiet = n.lastGeneration || Config.v.noticeQuiet && !urgent || root.listing;
+                if (quiet && n.transient) return;
                 n.tracked = true;
-                n.closed.connect(() => root.drop(n));
+                n.closed.connect(reason => root.closed(n, reason));
+                if (!n.transient) root.add(n);
+                if (n.lastGeneration) root.seen = Date.now();
+                if (quiet) return;
                 // An app may update one that is still on screen
                 root.shown = [n].concat(root.shown.filter(x => x !== n && x.id !== n.id));
-                for (const old of root.shown.slice(Config.v.noticeMax)) old.expire();
+                for (const old of root.shown.slice(Config.v.noticeMax)) root.rest(old);
             }
         }
     }

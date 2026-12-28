@@ -398,6 +398,8 @@ add("keys", "Other shortcuts", [
     bool("superEmoji", "Super+. for emoji", true),
     bool("superWalls", "Super+Shift+W for your wallpapers", true),
     bool("keyTasks", "Ctrl+Shift+Esc for the task manager", true)
+], [
+    bool("superCalendar", "Super+N for the calendar and notifications", true)
 ]);
 
 add("clips", "Pasting", [
@@ -425,7 +427,7 @@ add("clips", "Emoji", [
 ]);
 const actionNames = ["nothing", "launcher", "settings", "telemetry", "quick settings", "play or pause", "next song", "previous song",
     "open player", "volume up", "volume down", "mute", "next desktop", "previous desktop", "overview",
-    "show desktop", "krunner", "search", "clipboard", "emoji", "wallpapers", "lock screen", "task manager", "sound settings", "command"];
+    "show desktop", "krunner", "search", "clipboard", "emoji", "wallpapers", "calendar", "lock screen", "task manager", "sound settings", "command"];
 
 // Default action of each place and gesture
 const actionPlaces = {
@@ -437,7 +439,7 @@ const actionPlaces = {
     stats: { left: "telemetry", middle: "task manager", right: "settings", up: "volume up", down: "volume down" },
     quick: { left: "quick settings", middle: "mute", right: "settings", up: "volume up", down: "volume down" },
     volume: { left: "mute", middle: "nothing", right: "sound settings", up: "volume up", down: "volume down" },
-    clock: { left: "nothing", middle: "nothing", right: "settings", up: "nothing", down: "nothing" },
+    clock: { left: "calendar", middle: "nothing", right: "settings", up: "nothing", down: "nothing" },
     weather: { left: "nothing", middle: "nothing", right: "settings", up: "nothing", down: "nothing" },
     battery: { left: "nothing", middle: "nothing", right: "settings", up: "nothing", down: "nothing" },
     settings: { left: "settings", middle: "nothing", right: "nothing", up: "nothing", down: "nothing" }
@@ -504,7 +506,7 @@ need("noticeQuiet noticeTime noticeMax noticeSide", "Turn on Show notifications 
 need("switcherStyle switcherNames switcherPeek switcherClose", "Turn on Slosh's Alt+Tab first", v => v.switcher);
 need("switcherSize", "Set Style to previews first", v => v.switcher && v.switcherStyle === "previews");
 need("switcherIcon", "Set Style to icons first", v => v.switcher && v.switcherStyle === "icons");
-need("superAlone superSearch superApps superDesktops superClips superEmoji superWalls keyTasks", "Turn on Super shortcuts first", v => v.superKeys);
+need("superAlone superSearch superApps superDesktops superClips superEmoji superWalls superCalendar keyTasks", "Turn on Super shortcuts first", v => v.superKeys);
 need("pasteDelay pasteTerminals emojiStay", "Turn on Paste by itself first", v => v.autoPaste);
 need("clipsMax clipsImages", "Turn on Keep a history first", v => v.clipsOn);
 

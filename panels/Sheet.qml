@@ -10,6 +10,9 @@ PanelWindow {
     property bool typing: false
     property bool clearBar: false       // Lets the mouse through to the bar
     default property alias content: inside.data
+    property alias behind: under.data   // Comes out from under the panel
+    readonly property alias card: box
+    property real jump: 26              // How far it springs
     property real wide: 300
     property real tall: 300
     readonly property bool open: Ui.sheet === name
@@ -45,10 +48,11 @@ PanelWindow {
         SpringAnimation { spring: root.open ? 5.5 : 9; damping: root.open ? 0.3 : 0.8; epsilon: 0.004 }
     }
     MouseArea { id: all; anchors.fill: parent; acceptedButtons: Qt.AllButtons; onPressed: Ui.sheet = "" }
+    Item { id: under; x: box.x; y: box.y; width: box.width; height: box.height; opacity: box.opacity; scale: box.scale; transformOrigin: box.transformOrigin }
     Rectangle {
         id: box
         readonly property real gap: Config.v.margin + Config.v.thickness + 10
-        readonly property real slide: (1 - root.shown) * 26
+        readonly property real slide: (1 - root.shown) * root.jump
         function fit(at, size, room) { return Math.max(8, Math.min(at - size / 2, room - size - 8)); }
         width: Math.min(root.wide, parent.width - 16)
         height: Math.min(root.tall, parent.height - (root.upright ? 16 : gap + 8))

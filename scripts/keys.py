@@ -26,7 +26,8 @@ CTRL, ESC = 0x04000000, 0x01000000
 # These only open what Slosh now has a better version of
 GIVES = {"plasmashell", "org.kde.plasma.emojier.desktop"}
 ACTIONS = [("super", "Super", [0x01000022], "super"), ("search", "Search", [META | ord("S")], "search"), ("clipboard", "Clipboard history", [META | ord("V")], "clipboard"),
-    ("emoji", "Emoji", [META | ord(".")], "emoji"), ("wallpapers", "Wallpapers", [META | SHIFT | ord("W")], "wallpapers"), ("tasks", "Task manager", [CTRL | SHIFT | ESC], "tasks")]
+    ("emoji", "Emoji", [META | ord(".")], "emoji"), ("wallpapers", "Wallpapers", [META | SHIFT | ord("W")], "wallpapers"),
+    ("calendar", "Calendar and notifications", [META | ord("N")], "calendar"), ("tasks", "Task manager", [CTRL | SHIFT | ESC], "tasks")]
 ACTIONS += [(f"app{n}", f"Pinned app {n}", [META | ord(str(n))], "apps") for n in range(1, 10)]
 ACTIONS += [(f"desktop{n}", f"Go to desktop {n}", [META | SHIFT | ord(str(n)), META | ord(SHIFTED[n - 1])], "desktops") for n in range(1, 10)]
 

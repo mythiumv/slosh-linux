@@ -13,7 +13,7 @@ In the `slosh-linux` folder:
 Uninstalling brings back Plasma's **standard** panel, not one you customized. Your old layout stays in `~/.config/slosh/plasma-layout-backup`.
 :::
 
-It also gives Plasma its shortcuts and its Alt+Tab back.
+It also gives Plasma its shortcuts, its Alt+Tab and its edge snapping back.
 
 ## What stays
 

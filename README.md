@@ -24,7 +24,11 @@
 - **Search and launcher** for apps, files, settings, sums and the web
 - **Quick settings, telemetry and a task manager**
 - **Audio Lab**: equalizer, effects, volume boost, headphone profiles and microphone effects
+- **Calendar, timer and notification center**, quiet while you play
+- **Wallpapers** from four sites, put on with a click, and an accent color to match
 - **Clipboard history, emoji and Alt+Tab** with live previews
+- **Window snapping** that shows nothing while you drag, if you turn it on
+- **A log out screen** of its own
 - **Profiles, custom modules and commands** for your own scripts
 
 <sub>The hardware numbers in the picture are made up.</sub>
@@ -41,7 +45,7 @@ cd slosh-linux
 
 Run it as yourself, not with `sudo`. It installs missing packages together with your pending system updates, and asks before it removes Plasma's own panel. [What it does, step by step](https://mythiumv.github.io/slosh-linux/install/)
 
-To update, run `git pull`, then `./install.sh` again.
+Slosh tells you when there is a new version. To update by hand, run `git pull`, then `./install.sh` again. What changed is under [Releases](https://github.com/mythiumv/slosh-linux/releases).
 
 ## Uninstall
 

@@ -3,7 +3,7 @@ title: Quick settings
 description: The popup with volume, brightness, night light, power mode and more.
 ---
 
-![Quick settings popup with volume, network, night light and power mode](../../../../screenshots/quick-settings.png)
+![Quick settings popup with volume, brightness, network, night light and power mode](../../../../screenshots/quick-settings.png)
 
 Click the quick settings button next to the clock. Middle click mutes, and scrolling over it changes the volume.
 

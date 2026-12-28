@@ -21,7 +21,7 @@
 <img src="screenshots/blob.gif" width="100%" alt="The blob stretches and springs from icon to icon as the pointer moves along the bar">
 
 <p>
-  <img src="screenshots/desktop.jpg" width="75%" alt="A desktop above the clouds with the Slosh bar along the bottom and quick settings open">
+  <img src="screenshots/desktop.jpg" width="75%" alt="A desktop above the clouds with the Slosh bar along the bottom and its telemetry panel open">
   <img src="screenshots/calendar.gif" width="23.4%" alt="The calendar jumps up from the clock, the notifications come out from behind it, and a timer starts">
 </p>
 

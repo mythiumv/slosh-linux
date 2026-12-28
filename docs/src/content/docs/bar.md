@@ -5,6 +5,8 @@ description: Pills, modules, the blob, the layout editor and where the bar sits.
 
 The bar is made of pills, and each pill holds one or more modules. One blob moves between them: it rests on the app you are using, follows the cursor, and slingshots around the screen edges when the way is long.
 
+![The blob stretches and springs from icon to icon as the pointer moves along the bar](../../../../screenshots/blob.gif)
+
 ## Move things around
 
 Open **Bar › Layout** in the settings. Pick a module, then:
@@ -59,6 +61,8 @@ While something plays, small frequency bars show next to the arrow. A click on t
 Weather is off until you enter a city under **Bar › Clock & weather**. The name then goes to open-meteo.com.
 
 ## Calendar and notifications
+
+![The calendar jumps up from the clock, the notifications come out from behind it, and a timer starts](../../../../screenshots/calendar.gif)
 
 Click the clock or press Super+N. Scroll or drag to change the month, and point at a day to see how far away it is.
 

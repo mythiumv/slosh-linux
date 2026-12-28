@@ -101,16 +101,27 @@ if part != "sites":
     # The strip
     until(lambda: web()["current"] == has(12)); mouse("h 125 w 40 h 42 w 40 k 17 w 40 r 42 w 40 r 125 w 1800"); l = look(); ok("the hotkey's strip opens on the one you have", st()["sheet"] == "wallpapers" and l["now"] == has(12) and l["count"] == 10, l)
     ok("with colors out of it", len([c for c in l["swatches"] if c.startswith("#")]) >= 2 and l["swatches"][0] == "auto", l["swatches"])
-    mouse(f"k {RIGHT} w 150 k {RIGHT} w 1200"); l = look(); ok("arrows scroll", l["index"] == 2 and abs(l["at"] - 2) < .02 and not l["moving"], l); ok("without setting anything", web()["current"] == has(12)); shot("w-strip")
+    mouse(f"k {RIGHT} w 150 k {RIGHT} w 600"); until(lambda: not look()["moving"], 3); l = look(); ok("arrows scroll", l["index"] == 2 and abs(l["at"] - 2) < .02 and not l["moving"], l); ok("without setting anything", web()["current"] == has(12)); shot("w-strip")
     mouse("s 15 w 900"); i = look()["index"]; ok("so does the wheel", i != 2, i)
     mouse(f"k {END} w 1200"); ok("End goes to the last", look()["index"] == 9); mouse(f"k {RIGHT} w 600"); ok("and no further", look()["index"] == 9 and look()["edges"][0] > 0); mouse(f"k {HOME} w 1200")
     l = look(); n = len(applied()); x = l["edges"][1] + 20; y = l["top"] + l["tall"] / 2; mouse(f"m {x} {y} w 200 d 272 w 60 u 272 w 1500"); l = look(); ok("a click on a slice sets it at once", l["index"] == 1 and applied()[n:] == [l["now"]] and st()["sheet"] == "wallpapers", (l, applied()[n:]))
+    # Dragging
+    mouse(f"k {HOME} w 1200"); do("apply", look()["now"]); until(lambda: web()["current"] == look()["now"]); time.sleep(.3); n = len(applied()); y = look()["top"] + look()["tall"] / 2; way = look()["stride"]
+    def pull(px, steps=12, ms=25, x=1100): return f"m {x} {y} w 100 d 272 w 40 " + " ".join(f"m {x + px * i / steps:.0f} {y} w {ms}" for i in range(1, steps + 1))
+    mouse(pull(-2 * way) + " w 500"); l = look(); shot("w-drag"); ok("the strip follows the pointer", l["dragging"] and abs(l["at"] - 2) < .12, l); ok("and sets nothing while held", applied()[n:] == [])
+    mouse("u 272 w 1000"); until(lambda: not look()["moving"], 3); l = look(); ok("let go, the one it stops on is set, once", l["index"] == 2 and not l["moving"] and applied()[n:] == [l["now"]] and l["open"], (l, applied()[n:]))
+    n = len(applied()); mouse(pull(-.3 * way) + " w 500 u 272 w 1200"); ok("a small drag goes back and sets nothing", look()["index"] == 2 and applied()[n:] == [], look())
+    mouse(pull(-300, 4, 12) + " u 272 w 60"); shot("w-fling"); time.sleep(1.8); l = look(); ok("a fling goes further than the pointer", l["index"] > 3 and applied()[n:] == [l["now"]], (l, applied()[n:]))
+    mouse(f"k {HOME} w 1200"); n = len(applied()); mouse(pull(500) + " w 400"); l = look(); ok("past the first it gives a little", -.6 < l["at"] < -.1, l); mouse(f"k {ESC} w 100 u 272 w 700"); ok("Esc while holding sets nothing", st()["sheet"] == "" and applied()[n:] == [], applied()[n:])
+    call("slosh", "wallpapers"); time.sleep(.25); shot("w-open"); time.sleep(1.4); mouse(f"k {HOME} w 1200")
+    l = look(); mouse(f"m {l['edges'][1] + 20} {y} w 200 d 272 w 60 u 272 w 1500"); l = look()
     # Diagonal: near the top a slice reaches further right than near the bottom
     top, low = l["edges"][1] + 40, l["top"] + 12; mouse(f"m {top} {low} w 200 d 272 w 60 u 272 w 900"); ok("slices really lean", look()["index"] == 1, look()["index"]); mouse(f"m {top} {l['top'] + l['tall'] - 12} w 200 d 272 w 60 u 272 w 1200"); ok("both ways", look()["index"] == 2, look()["index"]); l = look(); mouse(f"m {l['edges'][1]} {l['top'] + l['tall'] / 2} w 200 d 272 w 60 u 272 w 500"); ok("a divider closes nothing", look()["open"] and look()["index"] == 2)
     mouse(f"k {UP} w 200 k {LEFT} w 400"); l = look(); mouse(f"k {ENTER} w 600"); got = json.loads(call("slosh", "get", "accent")); ok("up to the colors, Enter picks one", l["above"] and got in l["swatches"] and got != "#ffffff" and json.loads(call("slosh", "get", "accentSource")) == "fixed", (got, l)); shot("w-accent")
     l = look(); mouse(f"m {l['colors'][0] + 34} {l['colors'][1] + 28} w 200 d 272 w 60 u 272 w 500"); ok("the first one follows the wallpaper", json.loads(call("slosh", "get", "accentSource")) == "wallpaper" and look()["chosen"] == 0)
     mouse(f"m {l['colors'][0] + 8 + 52 * (len(l['swatches']) - .5)} {l['colors'][1] + 28} w 200 d 272 w 60 u 272 w 600"); ok("the last one mixes your own", look()["mixing"]); shot("w-mix"); mouse(f"k {ESC} w 300 k {ESC} w 500"); ok("Esc closes that, then the strip", st()["sheet"] == "")
-    call("slosh", "set", "animations", "false"); call("slosh", "wallpapers"); time.sleep(.8); mouse(f"k {RIGHT} w 200"); l = look(); ok("works without animations", l["at"] == l["index"] and not l["moving"], l); call("slosh", "close"); call("slosh", "set", "animations", "true")
+    call("slosh", "set", "animations", "false"); call("slosh", "wallpapers"); time.sleep(.8); mouse(f"k {RIGHT} w 200"); l = look(); ok("works without animations", l["at"] == l["index"] and not l["moving"], l)
+    mouse(f"k {HOME} w 300"); n = len(applied()); mouse(pull(-way) + " w 500 u 272 w 600"); l = look(); ok("so does dragging", l["index"] == 1 and applied()[n:] == [l["now"]], (l, applied()[n:])); call("slosh", "close"); call("slosh", "set", "animations", "true")
 
     # fastfetch
     def ff(): return open(FF).read() if os.path.exists(FF) else None

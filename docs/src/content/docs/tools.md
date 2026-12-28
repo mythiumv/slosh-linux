@@ -43,7 +43,7 @@ Super+. opens the emoji, with the recent ones first. Enter pastes the one you pi
 
 **Appearance › Wallpapers** searches Wallhaven, Openverse, NASA and Bing's daily pictures. Click one to put it on your desktop. It is kept in `~/Pictures/Wallpapers`, or in the folder you choose. Your search words go to the site you picked, and Slosh asks it nothing until you open the page. From Wallhaven it only shows pictures marked as safe for work.
 
-Super+Shift+W shows the ones you have side by side. Scroll or use the arrow keys, and click or press Enter to put one on. Above them are accent colors from the wallpaper in the middle. The first one makes the accent follow the wallpaper, and the last one is for a color of your own.
+Super+Shift+W shows the ones you have side by side. Drag the strip and let go, and the one it stops on becomes your wallpaper. You can also scroll or use the arrow keys, then click or press Enter to put one on. Above them are accent colors from the wallpaper in the middle. The first one makes the accent follow the wallpaper, and the last one is for a color of your own.
 
 ### Match fastfetch
 

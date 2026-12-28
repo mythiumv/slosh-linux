@@ -7,6 +7,8 @@ description: The popup with volume, brightness, night light, power mode and more
 
 Click the quick settings button next to the clock. Middle click mutes, and scrolling over it changes the volume.
 
+The name and number on a slider have a pill behind them, so you can read them on any accent. **Pills on sliders**, under **Tools › Quick settings**, keeps only the number's or none.
+
 ## Add, remove and arrange
 
 The plus button turns on editing: add what is missing, remove what you never use, and drag to reorder. Only what your PC has is offered.

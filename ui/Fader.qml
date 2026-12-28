@@ -11,31 +11,16 @@ Rectangle {
     property real shown: area.pressed && area.moved ? value : gliding.value
     readonly property Springy gliding: Springy { from: root.value; to: root.value; period: 34; damping: 0.85; enabled: Config.v.animations && !area.pressed }
     readonly property real filled: height + (width - height) * shown
+    readonly property real edge: Math.max(filled, height)
     readonly property color solid: dimmed ? Qt.lighter(Config.v.cardColor, 1.7) : Tint.accent
     readonly property color ink: solid.hslLightness > 0.55 ? "#111111" : "#ffffff"
     radius: height / 2
     color: Config.v.cardColor
     opacity: spec.usable ?? true ? 1 : 0.4
-    Rectangle { width: Math.max(root.filled, parent.height); height: parent.height; radius: height / 2; color: root.solid }
+    Rectangle { width: root.edge; height: parent.height; radius: height / 2; color: root.solid }
     Glyph { x: (root.height - size) / 2; anchors.verticalCenter: parent.verticalCenter; size: 22; source: root.spec.icon ?? ""; color: root.ink }
-    // The name, cut where the fill ends: one color on it, the other beside it
-    Repeater {
-        model: 2
-        Item {
-            required property int index
-            readonly property real edge: Math.max(root.filled, root.height)
-            x: index ? edge : 0
-            width: index ? root.width - edge : edge; height: root.height
-            clip: true
-            Txt {
-                x: root.height + 8 - parent.x; anchors.verticalCenter: parent.verticalCenter
-                width: root.width - root.height - 8 - amount.width - 24
-                text: root.spec.name ?? ""
-                color: parent.index ? Config.v.textColor : root.ink
-            }
-        }
-    }
-    Amount { id: amount; anchors.right: parent.right; anchors.rightMargin: (parent.height - height) / 2; anchors.verticalCenter: parent.verticalCenter; text: root.spec.text ?? "" }
+    Tag { x: root.height; anchors.verticalCenter: parent.verticalCenter; most: amount.x - x - 8; text: root.spec.name ?? ""; pill: Config.v.sliderPills === "name and number"; edge: root.edge; ink: root.ink }
+    Tag { id: amount; anchors.right: parent.right; anchors.rightMargin: (parent.height - height) / 2; anchors.verticalCenter: parent.verticalCenter; text: root.spec.text ?? ""; pill: Config.v.sliderPills !== "none"; edge: root.edge; ink: root.ink }
     MouseArea {
         id: area
         property bool moved: false

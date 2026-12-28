@@ -48,6 +48,7 @@ if PART in ("", "edit"):
     drag((left + run * .8, v[1]), (left - 300, v[1] - 200)); ok("past its end stops at the end", get("vibrance") == 0, get("vibrance"))
     click(left + run, v[1]); ok("a click jumps there", get("vibrance") == 100, get("vibrance")); click(left, v[1]); ok("its icon goes back to normal", get("vibrance") == 50, get("vibrance"))
     mouse(f"m {v[0]} {v[1]} w 50 s 15 w 60 s 15 w 60 s 15 w 60 s 15 w 300"); ok("scrolling changes it", get("vibrance") != 50, get("vibrance"))
+    for v in ("number", "none", "name and number"): put("sliderPills", v); time.sleep(.3); ok(f"pills on sliders: {v}", get("sliderPills") == v and look()["order"]); shot("q-pills-" + v.split()[0] + str(len(v)))
     put("quickItems", ""); time.sleep(.6); t = look(); ok("it can be empty", t["order"] == [], t["order"]); shot("q-empty"); click(*foot(t, 0), 800); ok("and filled again", len(look()["spare"]) > 5, look()["spare"])
     put("quickItems", "nope,,volume,volume, quiet ,network,awake,☃"); time.sleep(.5); ok("junk in the list does no harm", look()["order"] == ["volume", "quiet", "network", "awake"], look()["order"])
     call("slosh", "close"); time.sleep(.5)

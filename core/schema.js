@@ -375,7 +375,8 @@ add("quick", "Popup", [
     text("quickItems", "Shows", "volume,brightness,network,bluetooth,night,quiet,awake,power", "The plus button in the popup changes this too"),
     int("quickWidth", "Width", 340, 260, 700, "px"),
     int("quickColumns", "Columns", 2, 1, 4),
-    bool("quickNotes", "Second line", true)
+    bool("quickNotes", "Second line", true),
+    choice("sliderPills", "Pills on sliders", "name and number", ["name and number", "number", "none"], "Behind the words, in your Pill color. The number's is on the volume popup too")
 ]);
 add("quick", "Screen", [
     int("vibrance", "Digital vibrance", 50, 0, 100, "%", "NVIDIA cards. 50 is the normal picture, 100 the strongest, 0 gray")

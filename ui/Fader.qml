@@ -18,12 +18,22 @@ Rectangle {
     opacity: spec.usable ?? true ? 1 : 0.4
     Rectangle { width: Math.max(root.filled, parent.height); height: parent.height; radius: height / 2; color: root.solid }
     Glyph { x: (root.height - size) / 2; anchors.verticalCenter: parent.verticalCenter; size: 22; source: root.spec.icon ?? ""; color: root.ink }
-    Txt {
-        id: words
-        x: root.height + 8; anchors.verticalCenter: parent.verticalCenter
-        width: parent.width - x - amount.width - 24
-        text: root.spec.name ?? ""
-        color: root.filled > x + implicitWidth * 0.6 ? root.ink : Config.v.textColor
+    // The name, cut where the fill ends: one color on it, the other beside it
+    Repeater {
+        model: 2
+        Item {
+            required property int index
+            readonly property real edge: Math.max(root.filled, root.height)
+            x: index ? edge : 0
+            width: index ? root.width - edge : edge; height: root.height
+            clip: true
+            Txt {
+                x: root.height + 8 - parent.x; anchors.verticalCenter: parent.verticalCenter
+                width: root.width - root.height - 8 - amount.width - 24
+                text: root.spec.name ?? ""
+                color: parent.index ? Config.v.textColor : root.ink
+            }
+        }
     }
     Amount { id: amount; anchors.right: parent.right; anchors.rightMargin: (parent.height - height) / 2; anchors.verticalCenter: parent.verticalCenter; text: root.spec.text ?? "" }
     MouseArea {

@@ -18,7 +18,12 @@
   <b><a href="https://mythiumv.github.io/slosh-linux/">Documentation</a></b> &nbsp;·&nbsp; <a href="#install">Install</a> &nbsp;·&nbsp; <a href="#uninstall">Uninstall</a> &nbsp;·&nbsp; <a href="https://github.com/mythiumv/slosh">Slosh for Windows 11</a>
 </p>
 
-<img src="screenshots/desktop.jpg" width="100%" alt="A desktop above the clouds with the Slosh bar along the bottom and its telemetry panel open">
+<img src="screenshots/blob.gif" width="100%" alt="The blob stretches and springs from icon to icon as the pointer moves along the bar">
+
+<p>
+  <img src="screenshots/desktop.jpg" width="75%" alt="A desktop above the clouds with the Slosh bar along the bottom and its telemetry panel open">
+  <img src="screenshots/calendar.gif" width="23.4%" alt="The calendar jumps up from the clock, the notifications come out from behind it, and a timer starts">
+</p>
 
 - **A bar of pills** on any edge of the screen, with a layout editor, themes and your accent color
 - **Search and launcher** for apps, files, settings, sums and the web
@@ -31,7 +36,22 @@
 - **A log out screen** of its own
 - **Profiles, custom modules and commands** for your own scripts
 
-<sub>The hardware numbers in the picture are made up.</sub>
+### Up close
+
+<p>
+  <img src="screenshots/snapping.jpg" width="75%" alt="Two windows snapped to the left and right half of the screen, with the same space all around">
+  <img src="screenshots/calendar.png" width="23.4%" alt="The calendar with a timer below it and missed notifications above it">
+</p>
+
+### In motion
+
+| Wallpapers on Super+Shift+W | Alt+Tab |
+|:---:|:---:|
+| <img src="screenshots/wallpapers.gif" alt="A slanted strip of wallpapers scrolls by, one goes on the desktop and the accent color follows"> | <img src="screenshots/alttab.gif" alt="Alt+Tab with live previews, the blob marks the chosen window"> |
+| **Window snapping, with nothing in the way** | **Search, also for sums** |
+| <img src="screenshots/snapping.gif" alt="Windows are dropped at the edges, a corner and the top of the screen and snap there"> | <img src="screenshots/launcher.gif" alt="Typing fire finds Firefox, typing 12*34 shows 408"> |
+
+<sub>The hardware numbers, the song and the app windows in the pictures are made up.</sub>
 
 <h2 id="install"><img src="assets/install.svg" width="100%" alt="Install"></h2>
 

@@ -42,7 +42,7 @@ Column {
         Field { id: code; hint: "Paste a look here"; live: true; width: 260; onEdited: root.told = "" }
         Btn { visible: root.old !== null; text: "Bring back my old look"; usable: Ui.melt === 0; onClicked: { const was = root.old; Ui.meltInto(() => Config.wear(was)); root.old = null; root.told = ""; } }
     }
-    LookCard { visible: root.look !== null; width: parent.width; look: root.look ?? ({}) }
+    Loader { active: root.look !== null; visible: active; width: parent.width; sourceComponent: LookCard { look: root.look ?? ({}) } }
     Row {
         visible: root.look !== null; spacing: 6
         Btn { text: "Melt into it"; on: true; usable: Ui.melt === 0; onClicked: { const next = root.look; root.old = Schema.lookOf(Config.v); code.input.text = ""; Ui.meltInto(() => Config.wear(next)); } }

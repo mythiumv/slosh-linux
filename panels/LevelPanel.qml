@@ -90,10 +90,6 @@ PanelWindow {
         readonly property color ink: goo.blobColor.hslLightness > 0.55 ? "#111111" : "#ffffff"
         id: words
         Glyph { x: words.side + (root.tall - size) / 2; anchors.verticalCenter: parent.verticalCenter; size: 22; source: root.now?.icon ?? ""; color: words.ink }
-        Txt {
-            x: words.side + goo.w - width - 20; anchors.verticalCenter: parent.verticalCenter
-            text: root.now?.text ?? ""; size: 14; font.weight: Font.DemiBold; font.features: ({ tnum: 1 })
-            color: goo.inset + goo.long > goo.w - 20 - width / 2 ? words.ink : Config.v.textColor
-        }
+        Amount { x: words.side + goo.w - width - (root.tall - height) / 2; anchors.verticalCenter: parent.verticalCenter; text: root.now?.text ?? ""; size: 14 }
     }
 }

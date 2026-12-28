@@ -25,7 +25,7 @@ Rectangle {
         text: root.spec.name ?? ""
         color: root.filled > x + implicitWidth * 0.6 ? root.ink : Config.v.textColor
     }
-    Txt { id: amount; anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter; text: root.spec.text ?? ""; font.features: ({ tnum: 1 }); color: root.filled > parent.width - width / 2 - 16 ? root.ink : Config.v.textColor }
+    Amount { id: amount; anchors.right: parent.right; anchors.rightMargin: (parent.height - height) / 2; anchors.verticalCenter: parent.verticalCenter; text: root.spec.text ?? "" }
     MouseArea {
         id: area
         property bool moved: false

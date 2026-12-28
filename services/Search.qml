@@ -65,7 +65,7 @@ Singleton {
     readonly property var results: {
         if (!open || !q) return [];
         const out = [], low = q.toLowerCase(), total = sum(q);
-        if (total !== null) out.push({ title: total, note: "Copy the answer", glyph: "accessories-calculator-symbolic", run: () => Quickshell.clipboardText = total });
+        if (total !== null) out.push({ title: total, note: "Copy the answer", glyph: "edit-copy-symbolic", run: () => Quickshell.clipboardText = total });
         for (const a of apps(q).slice(0, 5)) out.push({ title: a.name, note: a.genericName || "App", icon: a.icon || "application-x-executable", run: () => Launch.open(a) });
         if (low.length > 2) for (const s of Schema.S.filter(s => (s.label + " " + s.group).toLowerCase().includes(low)).slice(0, 2))
             out.push({ title: s.label, note: "Slosh settings, " + Schema.path(s.section, s.group), glyph: "configure-symbolic", run: () => Ui.openSettings(s.section, s.key) });

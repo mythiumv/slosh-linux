@@ -64,6 +64,10 @@ systemctl --user restart plasma-plasmashell.service
 - **One app misses the paste:** raise **Wait before pasting** under **Tools › Clipboard & emoji**.
 - **A terminal:** add its name to **Terminals** there, so Slosh pastes with Ctrl+Shift+V.
 
+## One app stays silent or plays on the wrong output
+
+Pick the output again under the volume slider in quick settings. Apps come along, except those you gave an output of their own in Slosh. If an app like Discord still does not, set the output in its own settings to Default.
+
 ## Audio Lab
 
 - **"PipeWire could not start it":** turn it off and on to try again.

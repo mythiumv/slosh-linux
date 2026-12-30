@@ -366,7 +366,7 @@ Column {
             Column {
                 id: app
                 required property var modelData
-                readonly property string output: Devices.apps[modelData.key] ?? ""
+                readonly property string output: Audio.playing(modelData)
                 width: parent.width
                 spacing: 6
                 bottomPadding: 8
@@ -383,7 +383,7 @@ Column {
                     Btn { text: "Default output"; on: !app.output; onClicked: Audio.route(app.modelData, "") }
                     Repeater { model: Audio.sinks; Btn { required property var modelData; text: Audio.title(modelData); on: app.output === modelData.name; onClicked: Audio.route(app.modelData, modelData.name) } }
                 }
-                Txt { x: 44; width: parent.width - 44; dim: true; size: 11; text: Audio.routeNote(app.output, !!Lab.places[app.modelData.key]) }
+                Txt { x: 44; width: parent.width - 44; dim: true; size: 11; text: Audio.routeNote(app.output, !!Lab.places[app.modelData.key], app.output && !Devices.apps[app.modelData.key]) }
             }
         }
         Repeater {      // Silent ones with an output of their own

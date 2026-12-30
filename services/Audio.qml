@@ -29,7 +29,13 @@ Singleton {
     // Outputs to pick from
     readonly property var sinks: Pipewire.nodes.values.filter(n => n.isSink && !n.isStream && n.audio && !n.name.startsWith("slosh_"))
     function title(node) { return node.description || node.nickname || node.name; }
-    function choose(node) { Pipewire.preferredDefaultAudioSink = node; }
+    // Apps come along, also those that were sent elsewhere by themselves or by Plasma
+    function choose(node) { Pipewire.preferredDefaultAudioSink = node; pulling = true; pull.restart(); }
+    property bool pulling: false
+    // What they are is only known a moment after `watching` starts
+    Timer { id: pull; interval: 400; onTriggered: { for (const a of root.apps) if (!root.goal(a.key)) root.follow(a); root.pulling = false; } }
+    // Filters and loopbacks have a link group, and play where they were told to
+    function follow(app) { for (const n of app.nodes) if (!n.properties["node.link-group"]) send(n.id, ""); }
     function set(v) {
         if (!ready) return;
         v = Math.max(0, Math.min(v, top));
@@ -78,7 +84,7 @@ Singleton {
     PwObjectTracker { objects: [Pipewire.defaultAudioSink, Pipewire.defaultAudioSource] }
 
     // Apps that play something. What they are is only known while someone wants to.
-    readonly property bool watching: Ui.sheet === "quick" && Config.v.quickMixer || Ui.settings && Ui.page === "lab" || Config.v.shareOn || Object.keys(Devices.apps).length > 0 || Lab.owning
+    readonly property bool watching: pulling || Ui.sheet === "quick" && Config.v.quickMixer || Ui.settings && Ui.page === "lab" || Config.v.shareOn || Object.keys(Devices.apps).length > 0 || Lab.owning
     readonly property var streams: watching ? Pipewire.nodes.values.filter(n => n.isStream && !n.name.startsWith("slosh_")) : []
     PwObjectTracker { objects: root.streams }
     // One entry for each app, as a browser has a stream for every tab
@@ -107,14 +113,15 @@ Singleton {
     }
     // An output of its own for an app, by the device's name, or "" for the default one.
     // PipeWire falls back to the default while the device is gone, and returns by itself.
-    function route(app, name) { Devices.setApp(app.key, name); place(); }
+    function route(app, name) { Devices.setApp(app.key, name); place(); if (!goal(app.key)) follow(app); }
     // With a sound of its own it goes to its filter, which then plays on that output
     function goal(key) { return Lab.places[key] || Devices.apps[key] || ""; }
     readonly property string places: JSON.stringify(Lab.places)
     onPlacesChanged: place()
     function send(id, name) {
         sent[id] = name;
-        Quickshell.execDetached(name ? ["pw-metadata", "-n", "default", String(id), "target.object", name, "Spa:String"] : ["pw-metadata", "-n", "default", "-d", String(id), "target.object"]);
+        // -1 is the default output, even for an app that asked for another one. Without an entry it would go back there.
+        Quickshell.execDetached(["pw-metadata", "-n", "default", "--", String(id), "target.object", name || "-1", name ? "Spa:String" : "Spa:Id"]);
     }
     property var sent: ({})         // By the stream's id, as apps open new ones all the time
     onAppsChanged: place()
@@ -127,8 +134,15 @@ Singleton {
         }
         sent = live;
     }
+    // The output an app is on: the one picked here, or the one it went to without us. "" is the default one.
+    function playing(app) {
+        if (Devices.apps[app.key]) return Devices.apps[app.key];
+        const ids = app.nodes.map(n => n?.id), on = Pipewire.linkGroups.values.filter(l => ids.includes(l.source?.id)).map(l => l.target?.name);
+        return on.find(name => name !== sink?.name && sinks.some(s => s.name === name)) ?? "";
+    }
     function outputName(name) { const s = sinks.find(s => s.name === name); return s ? title(s) : name; }
-    function routeNote(name, own) {
+    function routeNote(name, own, elsewhere) {
+        if (elsewhere) return "Chosen outside of Slosh. Default output brings it back";
         if (own && (!name || sinks.some(s => s.name === name))) return "With a sound of its own";
         if (!name) return Lab.active ? "With effects" : "";
         return sinks.some(s => s.name === name) ? Lab.active ? "Without effects" : "" : "Not connected. Plays on the default output until it is back";

@@ -258,6 +258,7 @@ Singleton {
         case "forgetLab": forgetLab(value); break;
         case "resetLab": everything.resetLab(); break;
         case "route": { const [key, name] = value.split(" "), a = Audio.apps.find(a => a.key === key); if (a) Audio.route(a, name ?? ""); break; }
+        case "choose": Audio.choose(Audio.sinks.find(s => s.name === value)); break;
         case "tab": Ui.tab = value; break;
         case "pick": picked = value; break;
         case "own": { const [key, on] = value.split(" "); own(key, key, on === "1"); break; }
@@ -270,6 +271,6 @@ Singleton {
         case "link": Headphones.link(value === "1"); break;
         }
         return { gains: everything.gains, freqs: everything.freqs, preset: preset, own: Object.keys(presets), sounds: Devices.sounds, sink: Audio.sink?.name ?? "", problem: problem, there: there, mic: Audio.mic, sinks: Audio.sinks.map(s => s.name),
-            apps: Audio.apps.map(a => [a.key, a.name, Audio.appVolume(a), Audio.appMuted(a)]), running: [everything.running, mic.running, hear.running], plan: everything.plan, plain: everything.plain, labs: Object.keys(labs), lab: everything.lab, volume: Audio.volume, device: Audio.device, headphones: Headphones.look(), routes: Devices.apps };
+            apps: Audio.apps.map(a => [a.key, a.name, Audio.appVolume(a), Audio.appMuted(a)]), playing: Audio.apps.reduce((all, a) => Object.assign(all, { [a.key]: Audio.playing(a) }), {}), running: [everything.running, mic.running, hear.running], plan: everything.plan, plain: everything.plain, labs: Object.keys(labs), lab: everything.lab, volume: Audio.volume, device: Audio.device, headphones: Headphones.look(), routes: Devices.apps };
     }
 }

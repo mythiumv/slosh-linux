@@ -116,7 +116,7 @@ Sheet {
                         Column {
                             id: app
                             required property var modelData
-                            readonly property string output: Devices.apps[modelData.key] ?? ""
+                            readonly property string output: Audio.playing(modelData)
                             readonly property bool picked: root.picking === modelData.key
                             width: parent.width
                             Fader {

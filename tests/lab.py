@@ -1,5 +1,5 @@
 """Audio Lab on a sound server of its own, where nothing can be heard. Only through nested.sh:
-tests/nested.sh 1 "python3 $PWD/tests/lab.py eq|tone|presets|boost|most|pitch|distort|beside|moods|phones|apps|each|viz|slider|voice|own|share|page|bands|steady"
+tests/nested.sh 1 "python3 $PWD/tests/lab.py eq|tone|presets|boost|most|pitch|distort|beside|moods|phones|apps|follow|each|viz|slider|voice|own|share|page|bands|steady"
 """
 import array, json, math, os, random, re, signal, struct, subprocess, sys, time, wave
 HERE = os.path.dirname(os.path.abspath(__file__)); R = os.environ["XDG_RUNTIME_DIR"]
@@ -230,6 +230,27 @@ if PART == "apps":
     call("slosh", "quick"); time.sleep(1.2); shot("lab-quick-apps"); t = json.loads(call("probe", "tiles")); s = t["spots"]["volume"]; ok("quick settings shows the apps right away", near(s[3], 42 + 2 * 48, 2), s)
     x, y = s[0] + s[2] / 2 - 21, s[1] - s[3] / 2 + 48 + 48 + 21; mouse(f"m {x} {y} w 80 d 272 w 40 u 272 w 1000"); shot("lab-quick-pick"); t = json.loads(call("probe", "tiles")); u = t["spots"]["volume"]; ok("an app's button shows the outputs", near(u[3], s[3] + 3 * 32 + 6, 2), u)
     top = u[1] - u[3] / 2 + 48 + 48 + 48; mouse(f"m {u[0]} {top + 16} w 80 d 272 w 40 u 272 w 1500"); ok("and Default puts it back", to("song") == ["slosh_eq"] and act("")["routes"] == {}, (graph(), act("")["routes"])); song.kill(); game.kill()
+
+if PART == "follow":    # Apps that were sent to a device by themselves or by Plasma come along with the main output
+    server.append(bg("pipewire-pulse")); time.sleep(1); [tones(n, [hz], 2000) for n, hz in (("game", 1000), ("moved", 440), ("song", 250), ("tied", 700))]
+    chat = bg("pacat", "--playback", "--device=real_b", "--client-name=chat", "--stream-name=chat", "--property=application.process.binary=chat", "--property=node.name=chat", "/dev/zero")     # As Discord does it
+    game = play("game"); moved = play("moved"); song = play("song"); tied = bg("pw-play", "--target", "real_b", "-P", "{ node.name=tied node.link-group=tied }", R + "/tied.wav"); time.sleep(1)
+    sh("pw-metadata", "-n", "default", str(node("moved")), "target.object", "real_b", "Spa:String"); time.sleep(.8)
+    to = lambda a: sorted({l[1] for l in graph() if l[0] == a})
+    def until(done, seconds=5):
+        end = time.time() + seconds
+        while not done() and time.time() < end: time.sleep(.1)
+        time.sleep(.3); return done()
+    ok("two play on a device of their own, past the default", to("chat") == ["real_b"] == to("moved") and to("game") == ["real_a"], graph())
+    act("choose", "real_a"); ok("picking the main output brings them along, with nothing open", until(lambda: to("chat") == ["real_a"] == to("moved")), graph()); ok("  but not a filter or loopback", to("tied") == ["real_b"], graph())
+    act("choose", "real_b"); ok("and to another one", until(lambda: to("chat") == ["real_b"] == to("moved") == to("game")), graph()); act("choose", "real_a"); until(lambda: to("game") == ["real_a"])
+    call("slosh", "page", "lab"); act("tab", "apps"); time.sleep(1); act("route", "song real_b"); until(lambda: to("song") == ["real_b"]); act("choose", "real_a"); time.sleep(1.2); ok("an app with an output from Slosh keeps it", to("song") == ["real_b"] and act("")["routes"] == {"song": "real_b"}, graph())
+    chat.kill(); chat.wait(); chat = bg("pacat", "--playback", "--device=real_b", "--client-name=chat", "--stream-name=chat", "--property=application.process.binary=chat", "--property=node.name=chat", "/dev/zero")
+    ok("where an app really plays is shown", until(lambda: act("").get("playing", {}).get("chat") == "real_b") and act("")["playing"]["game"] == "" and act("")["playing"]["song"] == "real_b", (act("").get("playing"), graph())); shot("lab-follow")
+    act("route", "chat"); ok("Default output brings that one back", until(lambda: to("chat") == ["real_a"]) and act("").get("playing", {}).get("chat") == "", graph())
+    act("route", "chat real_b"); until(lambda: to("chat") == ["real_b"]); act("route", "chat"); ok("also after an output from Slosh", until(lambda: to("chat") == ["real_a"]), graph())
+    put("eqOn", True, 2); act("choose", "real_a"); ok("and it goes through the effects", until(lambda: to("chat") == ["slosh_eq"] == to("game")) and act("").get("playing", {}).get("chat") == "", graph())
+    [p.kill() for p in (chat, game, moved, song, tied)]
 
 if PART == "each":      # A sound of its own for an app
     tones("song", [62, 1000], 2000); tones("game", [100, 12000], 2000); song = play("song"); game = play("game"); time.sleep(.6)

@@ -28,7 +28,7 @@ Singleton {
     Timer { interval: 3600000; repeat: true; running: root.there && root.base !== ""; onTriggered: root.daily() }
     function daily() { const at = memory().checked ?? 0, age = Date.now() - at; if (age > 86400000 || age < 0) check(false); }
     function check(mine) {
-        if (mine) asked = true;
+        if (mine) { asked = true; Notices.tell(["-e", "-i", "slosh", "Looking for updates"]); }
         if (busy) return;
         busy = true; problem = ""; news = []; newest = "";
         if (!version || !base) { packages(); return; }
@@ -65,7 +65,7 @@ Singleton {
         if (slosh) next.slosh = newest;
         if (sys) next.system = Date.now();
         remember(next);
-        if (!slosh && !sys) { if (mine) Notices.tell(["-e", "-i", "slosh", problem || "Everything is up to date"]); return; }
+        if (!slosh && !sys) { if (mine) Notices.tell(["-e", "-i", "slosh", problem || (version ? "Everything is up to date" : "This Slosh was changed by hand, so it cannot be compared with the newest one")]); return; }
         const some = news.slice(0, 4).map(n => "• " + n).concat(news.length > 4 ? ["and " + (news.length - 4) + " more"] : []), packs = system + (system === 1 ? " system update" : " system updates");
         Notices.tell(["-i", "slosh"].concat(slosh ? ["-A", "slosh=Update Slosh"] : [], sys ? ["-A", "system=Update system"] : [],
             [slosh ? "Slosh has an update" : packs, slosh ? some.concat(sys ? ["", packs + " too"] : []).join("\n") : "Ready to install"]), what => install(what));

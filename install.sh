@@ -34,7 +34,7 @@ case ${1:-} in
     [ ! -f "$target/scripts/levels.sh" ] || sh "$target/scripts/levels.sh" off "$config/slosh" || true
     [ ! -f "$target/scripts/snap.sh" ] || sh "$target/scripts/snap.sh" off "$config/slosh" || true
     rm -rf "$target" "$share/kwin/tabbox/slosh" "$share/slosh/bin" "$share/slosh/source"
-    rm -f "$config/autostart/slosh.desktop" "$share/applications/slosh.desktop" "$share/applications/slosh-paste.desktop" "$share/icons/hicolor/scalable/apps/slosh.svg" "$share/dbus-1/services/org.kde.LogoutPrompt.service"
+    rm -f "$config/autostart/slosh.desktop" "$share/applications/slosh.desktop" "$share/applications/slosh-update.desktop" "$share/applications/slosh-paste.desktop" "$share/icons/hicolor/scalable/apps/slosh.svg" "$share/dbus-1/services/org.kde.LogoutPrompt.service"
     reload_bus
     echo "Slosh is gone. Your settings are still in $config/slosh, and what you copied in $share/slosh/clipboard."
     exit ;;
@@ -128,6 +128,16 @@ Exec=qs -c slosh ipc call slosh launcher
 [Desktop Action telemetry]
 Name=Open telemetry
 Exec=qs -c slosh ipc call slosh telemetry
+D
+cat > "$share/applications/slosh-update.desktop" <<D
+[Desktop Entry]
+Type=Application
+Name=Slosh Update
+Comment=Check for updates now
+Exec=qs -c slosh ipc call slosh updates
+Icon=slosh
+StartupNotify=false
+Categories=Settings;
 D
 
 replace=${1:-}

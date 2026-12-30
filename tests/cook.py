@@ -84,7 +84,7 @@ if part == "updates":
     ok("it looks by itself", until(lambda: "Slosh has an update" in popups()), (look("updates"), popups())); u = look("updates"); ok("and compares your version", asked[0] == f"/compare/{V}...main", asked); ok("newest first", u["news"] == ["Two <b>", "One"] and u["system"] == 2, u); shot("u-notice")
     m = u["memory"]; ok("it remembers what it told you", m["slosh"] == f"{2:040x}" and m["checked"] > 0, m)
     def again(): n = len(asked); call("slosh", "close"); return n
-    call("slosh", "updates"); time.sleep(1); ok("asked, it answers again", len(asked) == 2)
+    call("slosh", "updates"); ok("asked, it says so at once", until(lambda: "Looking for updates" in popups()), popups()); time.sleep(1); ok("and answers again", len(asked) == 2)
     answer["body"] = {"status": "identical", "commits": []}; open(R + "/packs", "w").close(); call("slosh", "updates"); ok("or says all is up to date", until(lambda: "Everything is up to date" in popups()), popups())
     answer["code"] = 404; call("slosh", "updates"); time.sleep(.8); ok("a version of your own is no problem", look("updates")["problem"] == "" and look("updates")["news"] == [])
     answer["code"] = 500; call("slosh", "updates"); ok("GitHub being away is told, when you ask", until(lambda: "GitHub did not answer" in popups()), popups())

@@ -1,7 +1,13 @@
 """The calendar and the notifications behind it. Only for a session of its own:
-tests/nested.sh 1 "python3 $PWD/tests/calendar.py days"    or notes
+tests/nested.sh 1 "python3 $PWD/tests/calendar.py days"    or notes, open
 """
-import datetime, os, re
+import datetime, os, re, sys
+if sys.argv[1:] == ["open"]:     # Two apps of our own
+    R = os.environ["XDG_RUNTIME_DIR"]; A = os.environ["XDG_DATA_HOME"] + "/applications"
+    if "slosh-nested" not in R: raise SystemExit("Run this through nested.sh.")
+    if os.path.islink(A): os.unlink(A)
+    os.makedirs(A)
+    for name in ("chatapp", "shutapp"): open(f"{A}/{name}.desktop", "w").write(f"[Desktop Entry]\nType=Application\nName={name.title()}\nExec=touch {R}/{name}\n")
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "mouse.py")).read().split("pills=st()")[0])
 SHOT = os.environ.get("SHOTS")
 def shot(n):
@@ -21,7 +27,7 @@ LEFT, RIGHT, HOME, ESC = 105, 106, 102, 1
 part = sys.argv[1] if len(sys.argv) > 1 else ""
 clock = [json.loads(call("probe", "where", str(datetime.date.today().year))), Y]
 today = datetime.date.today()
-if part != "notes":
+if part in ("", "days"):
     click(clock, wait=1500); l = look(); s = st(); ok("a click on the clock opens it", s["sheet"] == "calendar" and l["open"], s["sheet"])
     ok("above the clock, on the screen", l["card"][0] < clock[0] < l["card"][0] + l["card"][2] and l["card"][0] + l["card"][2] <= 1920 and l["card"][1] + l["card"][3] < Y, l["card"])
     ok("the notifications sit on top of it", l["pile"] and abs(l["pile"][1] + l["pile"][3] + 10 - l["card"][1]) < 2 and l["blur"] < .01, (l["pile"], l["card"])); shot("k-open")
@@ -51,11 +57,27 @@ if part != "notes":
     for edge in ("top", "left", "right"):
         call("slosh", "set", "edge", json.dumps(edge)); time.sleep(1.5); call("slosh", "calendar"); time.sleep(1.4); l = look(); c, p = l["card"], l["pile"]
         ok(f"{edge}: both fit and do not overlap", p and min(c[0], c[1], p[0], p[1]) >= 0 and max(c[1] + c[3], p[1] + p[3]) <= 1080 and (p[1] >= c[1] + c[3] or p[1] + p[3] <= c[1]), (c, p)); call("slosh", "close"); time.sleep(.5)
-if part != "days":
-    call("slosh", "set", "noticeTime", 2); mouse("m 900 400 w 100")
+if part == "open":
+    call("slosh", "set", "noticeTime", 30)
+    def window(name): return subprocess.Popen(["kitty", "--config", "NONE", "--class", name, "--title", name, "sh", "-c", "sleep 200"], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    def front(name): return json.loads(call("probe", "task", name) or "null")
+    def active(name): t = front(name); return bool(t and t["active"])
+    chat = window("chatapp"); until(lambda: active("chatapp"), 10); other = window("other"); ok("another window is in front", until(lambda: active("other"), 10) and not active("chatapp"), (front("chatapp"), front("other")))
+    def back(): mouse(f"m {front('other')['at']} {Y} w 100 d 272 w 50 u 272 w 500"); return until(lambda: active("other"))
+    pop = [1730, 1080 - 44 - 60]
+    send("-a", "Chatapp", "Hi", "No action"); until(lambda: popups()); shot("n-popup"); click(pop); ok("a click on a notification brings its app to the front", until(lambda: active("chatapp")) and until(lambda: popups() == []) is True, (front("chatapp"), popups()))
+    ok("back to the other", back()); w = send("-a", "Chatapp", "-A", "default=Open", "Hi", "It has one"); until(lambda: popups()); click(pop); ok("also when the app is told but does not come by itself", until(lambda: active("chatapp")) and w.wait(3) == 0 and w.stdout.read().strip() == "default", front("chatapp"))
+    ok("back again", back()); send("-a", "Whatever", "-h", f"int:sender-pid:{chat.pid}", "Hi", "By process"); until(lambda: popups()); click(pop); ok("its process is enough", until(lambda: active("chatapp")), front("chatapp"))
+    back(); send("-a", "Chatapp", "Hi", "x"); until(lambda: popups()); click(pop, 273); ok("a right click only closes it", popups() == [] and active("other"), popups())
+    send("-a", "Shutapp", "Hi", "Not open"); until(lambda: popups()); click(pop); ok("an app without a window is started", until(lambda: os.path.exists(R + "/shutapp"))); ok("  the other one never was", not os.path.exists(R + "/chatapp"))
+    send("-a", "Nobody", "Hi", "x"); until(lambda: popups()); click(pop); ok("without an app it just closes", popups() == [] and active("other"), popups()); back()
+    send("-a", "Chatapp", "Listed", "One line"); send("-a", "Nobody", "Long", "word " * 60); time.sleep(.6); click(clock, wait=1500); shot("n-list"); click(look()["notes"]["Long"]); ok("in the list, one without an app unfolds", st()["sheet"] == "calendar" and "Long" in titles())
+    click(look()["notes"]["Listed"]); ok("and one with an app takes you there", until(lambda: active("chatapp")) and st()["sheet"] == "" and "Listed" not in titles(), (front("chatapp"), st()["sheet"], titles())); chat.kill(); other.kill()
+if part in ("", "notes"):
+    call("slosh", "set", "noticeTime", 2); call("slosh", "set", "noticeMax", 8); mouse("m 900 400 w 100")
     ok("nothing new at first", not look()["unread"] and titles() == [])
     send("-a", "Chat", "One", "Hello <b>you</b>"); waiting = send("-a", "Chat", "-A", "default=Open", "-A", "yes=Yes", "Two", "Pick"); send("-a", "Mail", "Three", "A letter"); send("-a", "Mail", "-e", "Passing", "Not kept"); send("-a", "Files", "-t", "2100", "Timed", "Closes itself")
-    time.sleep(.8); ok("they still pop up", sorted(popups()) == ["Passing", "Three", "Timed", "Two"], popups()); shot("k-popups")
+    time.sleep(.8); ok("they still pop up", sorted(popups()) == ["One", "Passing", "Three", "Timed", "Two"], popups()); shot("k-popups")
     ok("popups go", until(lambda: popups() == [])); l = look(); ok("and stay in the list, but not passing ones", sorted(titles()) == ["One", "Three", "Timed", "Two"], titles()); ok("the clock says so", l["unread"]); shot("k-dot")
     live = {n["title"]: (n["live"], n["buttons"]) for n in l["list"]}; ok("buttons keep working, unless the app set a time", live["Two"] == (True, 2) and not live["Timed"][0] and waiting.poll() is None, live)
     click(clock, wait=1500); l = look(); ok("looking makes them seen", not l["unread"]); ok("grouped by app", len(l["groups"]) == 3 and "more Chat" in l["notes"] and len(l["notes"]) == 4, (l["groups"], l["notes"])); shot("k-list")

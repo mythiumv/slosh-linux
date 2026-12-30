@@ -66,7 +66,7 @@ Weather is off until you enter a city under **Bar › Clock & weather**. The nam
 
 Click the clock or press Super+N. Scroll or drag to change the month, and point at a day to see how far away it is.
 
-Above the calendar are the notifications you missed, grouped by app. Click one to open it, swipe it sideways to remove it. A dot on the clock tells you there are new ones. With do not disturb on they go straight there. While a game or film has the whole screen, only urgent ones show, and you are told afterwards how many came in. They are only kept in memory, at most 100, and are gone when Slosh restarts.
+Above the calendar are the notifications you missed, grouped by app. Click one to go to its app, which starts if it is not open. Right-click a long one to read all of it, and swipe it sideways to remove it. A dot on the clock tells you there are new ones. With do not disturb on they go straight there. While a game or film has the whole screen, only urgent ones show, and you are told afterwards how many came in. They are only kept in memory, at most 100, and are gone when Slosh restarts.
 
 Slosh shows notifications once Plasma's own panel is gone; until then Plasma shows them. How long they stay, how many and on which side is under **Bar › Tray & alerts**.
 

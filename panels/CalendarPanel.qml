@@ -283,11 +283,14 @@ Sheet {
                                     id: area
                                     anchors.fill: parent
                                     hoverEnabled: true
-                                    acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+                                    acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
                                     onClicked: e => {
                                         if (e.button === Qt.MiddleButton) { Notices.remove(note.modelData); return; }
-                                        const open = Array.from(note.n?.actions ?? []).find(a => a.identifier === "default");
-                                        if (open) { Ui.sheet = ""; open.invoke(); } else note.whole = !note.whole;
+                                        // Right shows all of a long one, and so does left when there is no app to go to
+                                        const all = note.modelData, opens = Array.from(note.n?.actions ?? []).some(a => a.identifier === "default");
+                                        if (e.button === Qt.RightButton || !note.n || !Notices.visit(note.n)) { note.whole = !note.whole; return; }
+                                        Ui.sheet = "";
+                                        if (!opens) Notices.remove(all);
                                     }
                                     NoticeIcon { x: 10; y: 10; size: 30; notice: note.n }
                                     Txt { id: ago; visible: !cross.visible; anchors.right: parent.right; anchors.rightMargin: 12; y: 10; dim: true; size: 11

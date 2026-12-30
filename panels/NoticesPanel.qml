@@ -64,8 +64,9 @@ PanelWindow {
                     hoverEnabled: true
                     acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
                     onClicked: e => {
-                        const n = card.modelData, open = n.actions.find(a => a.identifier === "default");
-                        if (e.button === Qt.LeftButton && open) open.invoke(); else n.dismiss();
+                        const n = card.modelData, opens = n.actions.some(a => a.identifier === "default");
+                        if (e.button === Qt.LeftButton) Notices.visit(n);
+                        if (e.button !== Qt.LeftButton || !opens) n.dismiss();
                     }
                     NoticeIcon { x: 16; y: 14; notice: card.modelData }
                     Column {

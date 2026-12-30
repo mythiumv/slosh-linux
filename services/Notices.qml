@@ -50,9 +50,29 @@ Singleton {
         if (!e) return;
         if (reason !== NotificationCloseReason.Expired) { forget(e); return; }
         // Pictures sent along are gone with it, icons and files are not
-        e.last = { appName: n.appName, summary: n.summary, body: n.body, appIcon: n.appIcon, desktopEntry: n.desktopEntry, urgency: n.urgency, actions: [], image: /^(image:\/\/icon\/|file:|\/)/.test(n.image) ? n.image : "" };
+        e.last = { appName: n.appName, summary: n.summary, body: n.body, appIcon: n.appIcon, desktopEntry: n.desktopEntry, urgency: n.urgency, actions: [], hints: { "sender-pid": n.hints["sender-pid"] }, image: /^(image:\/\/icon\/|file:|\/)/.test(n.image) ? n.image : "" };
         e.n = null;
     }
+
+    // A click on one takes you to its app. False when there is nothing to go to.
+    function visit(n) {
+        const action = Array.from(n.actions ?? []).find(a => a.identifier === "default"), own = n.appName === "Slosh";
+        const app = own ? null : DesktopEntries.byId(n.desktopEntry ?? "") ?? DesktopEntries.heuristicLookup(n.desktopEntry || n.appName || "");
+        const names = [n.desktopEntry, n.appName, app?.id, app?.startupClass], pid = n.hints?.["sender-pid"] ?? 0;
+        if (action) {
+            const was = Fullscreen.current();
+            action.invoke();
+            // Most apps cannot come to the front by themselves on Wayland. One that opened something else is left alone.
+            if (!own) late.createObject(root, { then: () => { const now = Fullscreen.current(); if (!was || !now || now === was) Fullscreen.raise(names, pid); } });
+            return true;
+        }
+        if (own) return false;
+        if (Fullscreen.raise(names, pid)) return true;
+        if (!app || app.noDisplay) return false;
+        Launch.open(app);
+        return true;
+    }
+    Component { id: late; Timer { property var then; interval: 400; running: true; onTriggered: { then(); destroy(); } } }
 
     // Slosh's own. `done` gets the button that was clicked.
     function tell(args, done) { teller.createObject(root, { command: ["notify-send", "-a", "Slosh"].concat(args), done: done ?? null }).running = true; }

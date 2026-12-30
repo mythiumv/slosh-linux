@@ -1,5 +1,5 @@
 """The logout screen, and the helper Plasma asks for it. Nothing is really done. Only for a session of its own:
-tests/nested.sh 1 "python3 $PWD/tests/leave.py screen"    or helper, rough
+tests/nested.sh 1 "python3 $PWD/tests/leave.py screen"    or leaving, helper, stuck, rough
 """
 import os, re, sys
 if sys.argv[1:] == ["rough"]:   # A wallpaper of Plasma's own kind: a folder with a picture for each size
@@ -8,6 +8,10 @@ if sys.argv[1:] == ["rough"]:   # A wallpaper of Plasma's own kind: a folder wit
     open(C + "/plasma-org.kde.plasma.desktop-appletsrc", "w").write(f"[Containments][1][Wallpaper][org.kde.image][General]\nImage={C}/wall 100%/\n")
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "mouse.py")).read().split("pills=st()")[0])
 SHOT = os.environ.get("SHOTS")
+def until(f, s):
+    end = time.time() + s
+    while not f() and time.time() < end: time.sleep(.2)
+    return f()
 def look(): return json.loads(call("probe", "part", "power"))
 def ran(): return json.loads(call("probe", "tiles"))["ran"]
 def show(): call("slosh", "power"); time.sleep(1.2)
@@ -27,14 +31,14 @@ if part in ("", "screen"):
     show(); go("Lock"); ok("Lock locks", st()["sheet"] == "" and ran()[-1:] == ["loginctl lock-session"], ran())
     if "Sleep" in names: show(); go("Sleep"); ok("Sleep sleeps", ran()[-1] == "systemctl suspend", ran())
     had = len(ran()); show(); go("Shut down"); mouse(f"k {ESC} w 1200"); ok("Esc still stops it while the blob grows", len(ran()) == had and st()["sheet"] == "", ran())
-    bios = "UEFI firmware settings" in names
+if part in ("", "leaving"):
+    show(); names = look()["rows"]; call("slosh", "close"); time.sleep(.5); bios = "UEFI firmware settings" in names
     for name, method, flag in (("Log out", "logout", None), ("Restart", "logoutAndReboot", "false"), ("UEFI firmware settings", "logoutAndReboot", "true"), ("Shut down", "logoutAndShutdown", "false")):
         if name not in names: continue
         had = len(ran()); show(); go(name); time.sleep(.8); new = ran()[had:]
         ok(name + " asks Plasma, once", len(new) == 1 and new[0].endswith("org.kde.Shutdown " + method), new)
         ok("  and is right about the BIOS", ("SetRebootToFirmwareSetup b " + flag in new[0]) if bios and flag else "Firmware" not in new[0], new)
-        ok("  and fills the screen", look()["swell"] == 1 and st()["sheet"] == "power", look()); time.sleep(3.2)
-        ok("  and makes way for apps that ask", st()["sheet"] == "")
+        ok("  and fills the screen", look()["swell"] == 1 and st()["sheet"] == "power", look()); ok("  and makes way when nothing comes of it", until(lambda: st()["sheet"] == "", 15))
     call("slosh", "set", "animations", "false"); show(); had = len(ran()); go("Log out"); ok("works without animations", len(ran()) == had + 1); call("slosh", "close"); call("slosh", "set", "animations", "true")
 
 
@@ -58,6 +62,21 @@ if part in ("", "helper"):
     r = helper("echo Function not found", "promptAll"); ok("or when it does not know the command", r[2] == ["started", "promptAll"], r)
     r = helper("sleep 9", "promptAll"); ok("also when Slosh hangs", r[2] == ["started", "promptAll"], r)
     said = [call("slosh", "power"), call("slosh", "power")]; ok("the real Slosh answers what the helper waits for", said == ["power", "closed"], said)
+# A window that will not close. Only KWin's half of a logout is asked for, so nothing can end.
+if part == "stuck":
+    open(S + "/no.qml", "w").write('import QtQuick\nWindow { visible: true; width: 300; height: 200; title: "Unsaved"; onClosing: c => c.accepted = false }')
+    def ask(): return subprocess.Popen(["busctl", "--user", "--timeout=40", "call", "org.kde.KWin", "/Session", "org.kde.KWin.Session", "closeWaylandWindows"], stdout=subprocess.PIPE, text=True)
+    def came(): return until(lambda: look()["stuck"] and look()["swell"] == 1, 14)
+    LEFT = 105; w.kill(); no = subprocess.Popen(["qml6", S + "/no.qml"]); time.sleep(1.5); call("slosh", "set", "noticeQuiet", "true")
+    a = ask(); ok("an app that stays open brings up the screen by itself, even with Do not disturb", came() and st()["sheet"] == "power", look()); l = look()
+    ok("  with that app on it, and no notification", l["open"] == 1 and json.loads(call("probe", "notices")) == [], l)
+    if SHOT: subprocess.run(["spectacle", "-b", "-n", "-f", "-o", SHOT + "/stuck.png"], capture_output=True)
+    mouse(f"k {LEFT} w 200"); ok("  arrows go to Cancel", not look()["anyway"]); mouse(f"k {ENTER} w 500"); ok("  which calls it off", a.communicate(timeout=5)[0].strip() == "b false" and st()["sheet"] == "", st()["sheet"])
+    show(); go("Restart"); time.sleep(.8); a = ask(); time.sleep(5); ok("Restart keeps the screen while it waits", st()["sheet"] == "power" and not look()["stuck"], look())
+    ok("  then says what is open", came() and look()["going"] == "Restart", look()); mouse(f"k {ENTER} w 500"); ok("  and Enter goes on anyway", a.communicate(timeout=5)[0].strip() == "b true" and st()["sheet"] == "power", st()["sheet"]); call("slosh", "close")
+    a = ask(); came(); mouse(f"k {ESC} w 500"); ok("Esc calls it off too", a.communicate(timeout=5)[0].strip() == "b false" and st()["sheet"] == "", st()["sheet"])
+    a = ask(); came(); no.kill(); ok("closing the app goes on by itself", a.communicate(timeout=5)[0].strip() == "b true" and st()["sheet"] == "power" and not look()["stuck"], look())
+    log = open(S + "/mouse.txt").read(); ok("no complaints", not re.search(r"TypeError|ReferenceError|Unable to assign|Binding loop", log), log[-600:])
 if part == "rough":
     import random
     dice = random.Random(int(os.environ.get("SEED", 5))); show(); l = look(); ok("a wallpaper folder gives its largest picture", l["paper"][0].endswith("1920x1080.png") and l["paper"][1], l["paper"]); call("slosh", "close")

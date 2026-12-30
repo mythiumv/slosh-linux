@@ -81,7 +81,7 @@ It is off at first. Turn on **Snap windows where you drop them** under **Tools â
 
 Press Ctrl+Alt+Del, or the power button in the launcher or quick settings. You can lock, sleep, log out, restart, open the PC's BIOS or shut down. Pick with the mouse or with the arrow keys and Enter, and go back with Esc.
 
-Apps can still ask about unsaved work. When Slosh does not run, Plasma's own screen opens instead.
+If an app is still open after ten seconds, for example because it asks about unsaved work, Slosh's screen lists it. You can go on anyway, or cancel and save first. Without an answer Plasma goes on after two minutes. When Slosh does not run, Plasma's own screen opens instead.
 
 ## Volume and brightness popup
 

@@ -3,6 +3,8 @@ import QtQuick.Effects
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
+import org.kde.taskmanager as TM
+import org.kde.kirigami.primitives as K
 import qs.core
 import qs.services
 import qs.ui
@@ -20,7 +22,7 @@ PanelWindow {
         sleeps && { icon: "system-suspend-symbolic", name: "Sleep", note: "Save power and pick up where you left off", run: ["systemctl", "suspend"] },
         { icon: "system-log-out-symbolic", name: "Log out", note: "Close your apps and go to the login screen", doing: "Logging out", run: leave("logout") },
         { icon: "system-reboot-symbolic", name: "Restart", note: "Close your apps and start the PC again", doing: "Restarting", run: leave("logoutAndReboot", false) },
-        firmware && { icon: "configure-symbolic", name: "UEFI firmware settings", note: "Restart into your PC's BIOS", doing: "Restarting into the BIOS", run: leave("logoutAndReboot", true) },
+        firmware && { icon: "configure-symbolic", name: "UEFI firmware settings", note: "Restart into your PC's BIOS", doing: "Restarting into the BIOS", anyway: "Restart anyway", run: leave("logoutAndReboot", true) },
         { icon: "system-shutdown-symbolic", name: "Shut down", note: "Close your apps and turn the PC off", doing: "Shutting down", run: leave("logoutAndShutdown", false) }].filter(r => r)
     // Plasma does it, so apps can still ask about unsaved work. The BIOS wish outlives a
     // logout that was called off, so the others take it back.
@@ -34,13 +36,14 @@ PanelWindow {
         command: ["sh", "-c", "for m in CanSuspend CanRebootToFirmwareSetup; do busctl call org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager $m || echo; done"]
         stdout: StdioCollector { onStreamFinished: { const can = text.split("\n").map(l => l.includes("yes")); root.sleeps = can[0]; root.firmware = can[1]; } }
     }
-    function look() { return { rows: rows.map(r => r.name), index: index, going: going?.name ?? "", swell: swell.value, moving: moving, paper: [String(paper.source), paper.status === Image.Ready], x: list.x, y: list.y + (heading.height + 34) * list.scale, step: (tall + gap) * list.scale }; }
+    function look() { return { rows: rows.map(r => r.name), index: index, going: going?.name ?? "", stuck: Notices.stuck !== null, open: apps.count, anyway: anyway, swell: swell.value, moving: moving, paper: [String(paper.source), paper.status === Image.Ready], x: list.x, y: list.y + (heading.height + 34) * list.scale, step: (tall + gap) * list.scale }; }
     readonly property real tall: 74
     readonly property real gap: 10
     readonly property real wide: 470
     readonly property real damping: Math.max(1 - Config.v.bounce / 100, 0.1)
     property int index: 0
     property var going: null
+    property bool anyway: true      // Which button Enter presses while apps are still open
     property real shown: 0
     readonly property var t: Spring.make(0)
     readonly property var b: Spring.make(0)
@@ -61,7 +64,8 @@ PanelWindow {
     Behavior on shown { enabled: Config.v.animations; NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
     onOpenChanged: {
         shown = open ? 1 : 0;
-        if (!open) { sending.stop(); return; }
+        // Going back while apps are still open calls it off
+        if (!open) { sending.stop(); Notices.stuck?.dismiss(); return; }
         going = null; swell.value = 0; index = 0;
         Spring.snap(t, tall / 2); Spring.snap(b, tall / 2);
         rows.forEach((r, i) => { Spring.snap(grow[i], 0); Spring.aim(grow[i], 1, 75, damping + 0.1, 0, i * 38); });
@@ -81,11 +85,24 @@ PanelWindow {
         Ui.sheet = "";
         if (row.run) Quick.run(row.run);
     }
+    // Plasma waits 10 seconds for every app to close, then asks in a notification. Shown here instead.
+    Connections {
+        target: Notices
+        function onStuckChanged() {
+            if (Notices.stuck) {
+                sending.stop();
+                if (!root.open) Ui.toggle("power", null, 0);
+                if (!root.going) root.going = { doing: "Logging out", anyway: "Log out anyway" };
+                swell.value = 1; root.anyway = true; keys.forceActiveFocus();
+            } else if (root.open) { sending.sent = true; sending.restart(); }
+        }
+    }
+    function force() { Notices.stuck?.actions[1]?.invoke(); }
     Timer {
         id: sending
         property bool sent: false
-        interval: sent ? 3000 : Config.v.animations ? 700 : 50
-        // Makes way after a while, in case an app asks about unsaved work
+        interval: sent ? 12000 : Config.v.animations ? 700 : 50
+        // Makes way when nothing came of it, or when Plasma shows the notification itself
         onTriggered: { if (sent) { Ui.sheet = ""; return; } Quick.run(root.going.run); sent = true; restart(); }
     }
     FrameAnimation {
@@ -104,6 +121,8 @@ PanelWindow {
         }
     }
 
+    LazyLoader { id: tasks; active: Notices.stuck !== null; TM.TasksModel { groupMode: TM.TasksModel.GroupDisabled } }
+
     Item {
         id: keys
         anchors.fill: parent
@@ -112,6 +131,10 @@ PanelWindow {
         Keys.onPressed: e => {
             const n = root.rows.length;
             if (e.key === Qt.Key_Escape) Ui.sheet = "";
+            else if (Notices.stuck) {
+                if ([Qt.Key_Left, Qt.Key_Right, Qt.Key_Tab, Qt.Key_Backtab].includes(e.key)) root.anyway = !root.anyway;
+                else if ([Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space].includes(e.key) && !e.isAutoRepeat) { if (root.anyway) root.force(); else Ui.sheet = ""; }
+            }
             else if (root.going) return;
             else if (e.key === Qt.Key_Down || e.key === Qt.Key_Tab) root.aim((root.index + 1) % n);
             else if (e.key === Qt.Key_Up || e.key === Qt.Key_Backtab) root.aim((root.index + n - 1) % n);
@@ -200,7 +223,34 @@ PanelWindow {
                 radius: Math.min(height / 2, 37 + 160 * k * (1 - k) * 4)
                 color: Qt.tint(Config.v.blobColor, Qt.rgba(0.04, 0.04, 0.04, k))
             }
-            Txt { anchors.centerIn: parent; text: root.going?.doing ?? ""; size: 30; color: "#ffffff"; font.weight: Font.Light; opacity: Math.max(0, swell.value * 3 - 2) }
+            Txt { anchors.centerIn: parent; visible: !Notices.stuck; text: root.going?.doing ?? ""; size: 30; color: "#ffffff"; font.weight: Font.Light; opacity: Math.max(0, swell.value * 3 - 2) }
+            Column {
+                visible: Notices.stuck !== null
+                anchors.centerIn: parent
+                width: Math.min(560, parent.width - 80)
+                spacing: 10
+                opacity: Math.max(0, swell.value * 3 - 2)
+                Txt { width: parent.width; text: apps.count === 1 ? "1 app is still open" : (apps.count || "Some") + " apps are still open"; size: 30; color: "#ffffff"; font.weight: Font.Light }
+                Txt { width: parent.width; text: "To go back and save your work, choose Cancel."; size: 14; color: "#b0b0b0"; wrapMode: Text.WordWrap; bottomPadding: 14 }
+                Repeater {
+                    id: apps
+                    model: tasks.item
+                    Row {
+                        required property var model
+                        required property int index
+                        visible: index < 6
+                        spacing: 14
+                        K.Icon { width: 32; height: 32; source: parent.model.decoration }
+                        Txt { width: 500; anchors.verticalCenter: parent.verticalCenter; text: [parent.model.AppName, parent.model.display].filter((t, i, l) => t && l.indexOf(t) === i).join("  ·  "); size: 15; color: "#ffffff" }
+                    }
+                }
+                Row {
+                    topPadding: 20
+                    spacing: 10
+                    Btn { implicitHeight: 38; text: root.going?.anyway ?? (root.going?.name ?? "") + " anyway"; on: root.anyway; onClicked: root.force() }
+                    Btn { implicitHeight: 38; text: "Cancel"; on: !root.anyway; onClicked: Ui.sheet = "" }
+                }
+            }
         }
     }
 }

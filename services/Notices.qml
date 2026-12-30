@@ -12,6 +12,7 @@ Singleton {
     property var shown: []      // On screen by themselves, newest first
     property var history: []    // What the calendar lists, newest first. Only in memory, never on disk.
     property double seen: 0
+    property var stuck: null    // KWin asking what to do with apps that did not close. The power panel shows it.
     readonly property bool unread: history.some(e => e.at > seen)
     readonly property bool listing: Ui.sheet === "calendar"
     onListingChanged: {
@@ -96,6 +97,12 @@ Singleton {
             imageSupported: true
             persistenceSupported: true
             onNotification: n => {
+                if (n.hints["x-kde-eventId"] === "cancellogout") {
+                    n.tracked = true;
+                    n.closed.connect(() => { if (root.stuck === n) root.stuck = null; });
+                    root.stuck = n;
+                    return;
+                }
                 const urgent = n.urgency === NotificationUrgency.Critical;
                 // Left from before Slosh reloaded, silenced, or right there in the open list
                 const quiet = n.lastGeneration || (Config.v.noticeQuiet || root.playing) && !urgent || root.listing;
